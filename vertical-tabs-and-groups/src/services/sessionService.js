@@ -4,7 +4,10 @@
 import { TabService } from './tabService.js';
 import { GROUP_COLORS, DEFAULT_GROUP_COLOR, TAB_GROUP_ID_NONE } from '../config/constants.js';
 
+const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+
 export const EXPORT_FORMAT_VERSION = 1;
+export const DEFAULT_BACKUP_FOLDER = 'vertical-tabs-backups';
 
 /**
  * 檢查 URL 是否可安全匯出與休眠匯入 (僅允許 http / https)
@@ -20,10 +23,15 @@ export function isValidWebUrl(url) {
 }
 
 /**
- * 將目前視窗的分頁與分頁群組整理為匯出 JSON 結構
+ * 將單一視窗的分頁與分頁群組整理為匯出 JSON 結構 (可供側邊欄與背景定時備份共用)
  */
-export function buildExportPayload(store) {
-  const sortedTabs = [...(store.allTabs || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+export function buildWindowExportPayload(tabs, {
+  tabGroupsMap = null,
+  containerMap = null,
+  collapsedGroups = null,
+  windowMeta = null
+} = {}) {
+  const sortedTabs = [...(tabs || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   const exportedTabs = [];
   const referencedGroupIds = [];
   const seenGroups = new Set();
@@ -40,8 +48,8 @@ export function buildExportPayload(store) {
       referencedGroupIds.push(gId);
     }
 
-    const containerMeta = (tab.cookieStoreId && store.containerMap)
-      ? store.containerMap.get(tab.cookieStoreId)
+    const containerMeta = (tab.cookieStoreId && containerMap)
+      ? containerMap.get(tab.cookieStoreId)
       : null;
 
     const safeFavicon = (
@@ -62,10 +70,10 @@ export function buildExportPayload(store) {
   }
 
   const exportedGroups = referencedGroupIds.map((gId) => {
-    const meta = store.tabGroupsMap ? store.tabGroupsMap.get(gId) : null;
+    const meta = tabGroupsMap ? tabGroupsMap.get(gId) : null;
     const color = (meta?.color && GROUP_COLORS[meta.color]) ? meta.color : DEFAULT_GROUP_COLOR;
     const collapsed = Boolean(
-      (store.collapsedGroups && store.collapsedGroups.has(gId)) || meta?.collapsed
+      (collapsedGroups && collapsedGroups.has(gId)) || meta?.collapsed
     );
 
     return {
@@ -76,47 +84,187 @@ export function buildExportPayload(store) {
     };
   });
 
-  return {
+  const payload = {
     version: EXPORT_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     groups: exportedGroups,
     tabs: exportedTabs
   };
+
+  if (windowMeta && typeof windowMeta === 'object') {
+    payload.window = windowMeta;
+  }
+
+  return payload;
+}
+
+/**
+ * 將目前視窗的分頁與分頁群組整理為匯出 JSON 結構
+ */
+export function buildExportPayload(store) {
+  return buildWindowExportPayload(store.allTabs || [], {
+    tabGroupsMap: store.tabGroupsMap,
+    containerMap: store.containerMap,
+    collapsedGroups: store.collapsedGroups
+  });
+}
+
+/**
+ * 產生本地日期資料夾名稱 (YYYY-MM-DD)
+ */
+export function formatDateFolder(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * 產生本地時間戳記 (HHMMSS)
+ */
+export function formatTimeStamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+/**
+ * 清理使用者輸入的備份子資料夾路徑 (Firefox downloads API 僅允許相對路徑且禁止 ..)
+ */
+export function sanitizeBackupFolder(folderInput) {
+  if (typeof folderInput !== 'string') return DEFAULT_BACKUP_FOLDER;
+
+  const segments = folderInput
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((seg) => seg.trim().replace(/[<>:"|?*\x00-\x1F]/g, '').replace(/^\.+|\.+$/g, ''))
+    .filter((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+
+  return segments.length > 0 ? segments.join('/') : DEFAULT_BACKUP_FOLDER;
 }
 
 /**
  * 產生匯出檔案名稱 (本地時間戳記)
  */
 export function generateExportFilename(date = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const mm = pad(date.getMonth() + 1);
-  const dd = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const min = pad(date.getMinutes());
-  const ss = pad(date.getSeconds());
-  return `vertical-tabs-backup-${yyyy}-${mm}-${dd}-${hh}${min}${ss}.json`;
+  return `vertical-tabs-backup-${formatDateFolder(date)}-${formatTimeStamp(date)}.json`;
+}
+
+/**
+ * 產生多視窗備份單一視窗檔案名稱
+ */
+export function generateWindowBackupFilename(windowIndex = 1, date = new Date()) {
+  return `backup-${formatTimeStamp(date)}-window-${windowIndex}.json`;
+}
+
+/**
+ * 組合含日期子資料夾層級的相對下載路徑 (<baseFolder>/<YYYY-MM-DD>/<filename>)
+ */
+export function buildBackupRelativePath({
+  baseFolder = DEFAULT_BACKUP_FOLDER,
+  filename,
+  date = new Date(),
+  includeDateFolder = true
+}) {
+  const safeBase = sanitizeBackupFolder(baseFolder);
+  const safeName = filename || generateExportFilename(date);
+  if (includeDateFolder) {
+    return `${safeBase}/${formatDateFolder(date)}/${safeName}`;
+  }
+  return `${safeBase}/${safeName}`;
+}
+
+/**
+ * 監聽下載完成後釋放 Blob ObjectURL
+ */
+function scheduleObjectUrlCleanup(downloadId, url) {
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    try {
+      URL.revokeObjectURL(url);
+    } catch (_) {
+      // ignore
+    }
+    if (extApi?.downloads?.onChanged && listener) {
+      try {
+        extApi.downloads.onChanged.removeListener(listener);
+      } catch (_) {
+        // ignore
+      }
+    }
+  };
+
+  let listener = null;
+  if (extApi?.downloads?.onChanged && downloadId !== undefined && downloadId !== null) {
+    listener = (delta) => {
+      if (delta.id !== downloadId) return;
+      if (delta.state && (delta.state.current === 'complete' || delta.state.current === 'interrupted')) {
+        cleanup();
+      }
+    };
+    extApi.downloads.onChanged.addListener(listener);
+  }
+
+  // 最長 60 秒後強制回收，避免記憶體外洩
+  setTimeout(cleanup, 60000);
 }
 
 /**
  * 觸發瀏覽器下載 JSON 檔案
+ * - saveAs: true 時會跳出作業系統「另存新檔」對話框，讓使用者自由選擇任意匯出路徑
+ * - saveAs: false 時會直接儲存至 Firefox 下載目錄下的相對路徑 (自動建立子資料夾)
  */
-export function downloadExportFile(payload, filename = generateExportFilename()) {
+export async function downloadExportFile(payload, filename = generateExportFilename(), options = {}) {
+  const { saveAs = true } = options;
   const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
 
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  if (extApi?.downloads?.download) {
+    try {
+      const downloadId = await extApi.downloads.download({
+        url,
+        filename,
+        saveAs: Boolean(saveAs),
+        conflictAction: 'uniquify'
+      });
+      scheduleObjectUrlCleanup(downloadId, url);
+      return { ok: true, canceled: false, downloadId, filename };
+    } catch (err) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {
+        // ignore
+      }
+      const msg = String(err?.message || err || '').toLowerCase();
+      if (msg.includes('cancel')) {
+        return { ok: false, canceled: true, filename };
+      }
+      console.warn('sessionService: downloads.download 失敗，嘗試降級下載', err);
+      // 若為非靜默手動匯出，才降級使用 <a download>
+      if (!saveAs) {
+        return { ok: false, canceled: false, error: err?.message || 'DOWNLOAD_FAILED', filename };
+      }
+    }
+  }
 
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 1500);
+  // 降級方案 (無 downloads 權限或非擴充環境時，於 DOM 環境透過 <a download> 下載)
+  if (typeof document !== 'undefined') {
+    const fallbackUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = fallbackUrl;
+    link.download = filename.split('/').pop() || generateExportFilename();
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setTimeout(() => {
+      URL.revokeObjectURL(fallbackUrl);
+    }, 1500);
+    return { ok: true, canceled: false, filename: link.download };
+  }
+
+  return { ok: false, canceled: false, error: 'NO_DOWNLOAD_API', filename };
 }
 
 /**

@@ -6,6 +6,12 @@
   user-select: none;
 }
 
+input,
+textarea,
+select {
+  user-select: text;
+}
+
 body {
   font-family: var(--font-family);
   font-size: 13px;

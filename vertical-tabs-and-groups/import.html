@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="importPageTitle">分頁匯入工作台</title>
+  <link rel="icon" type="image/png" href="icons/icon-32.png">
+  <link rel="stylesheet" href="styles/variables.css">
+  <link rel="stylesheet" href="styles/toast.css">
+  <link rel="stylesheet" href="styles/import-page.css">
+</head>
+<body>
+  <div class="import-app" id="importApp">
+    <!-- 頂部工具列 -->
+    <header class="import-topbar">
+      <div class="import-topbar-left">
+        <img src="icons/icon-32.png" alt="" class="import-brand-icon" width="22" height="22">
+        <h1 class="import-page-heading" data-i18n="importPageTitle">分頁匯入工作台</h1>
+        <span class="import-sleep-pill" data-i18n="importSleepingBadge">🌙 休眠狀態匯入</span>
+      </div>
+      <div class="import-topbar-right">
+        <div class="view-mode-switch" id="viewModeSwitch" role="group" hidden>
+          <button type="button" class="view-mode-btn active" data-view="list" data-i18n="importViewList">☰ 清單模式</button>
+          <button type="button" class="view-mode-btn" data-view="grid" data-i18n="importViewGrid">⊞ 圖示模式</button>
+        </div>
+        <button type="button" id="newGroupBtn" class="page-btn page-btn-secondary" data-i18n="importNewGroupBtn" hidden>＋ 新增群組</button>
+        <button type="button" id="addFilesBtn" class="page-btn page-btn-secondary" data-i18n="importAddFilesBtn">＋ 選擇 / 新增檔案</button>
+        <button type="button" id="clearFilesBtn" class="page-btn page-btn-ghost" data-i18n="importClearFilesBtn" hidden>清除全部</button>
+      </div>
+    </header>
+
+    <!-- 隱藏檔案選擇器 (支援一次選取多個備份檔) -->
+    <input type="file" id="pageFileInput" accept=".json,application/json" multiple hidden>
+
+    <!-- 初始拖曳 / 選擇檔案畫面 -->
+    <main class="import-drop-stage" id="dropStage">
+      <div class="dropzone-card" id="dropzoneCard" tabindex="0" role="button">
+        <div class="dropzone-icon" aria-hidden="true">📥</div>
+        <h2 class="dropzone-title" data-i18n="importDropTitle">拖曳備份 JSON 檔案至此，或點擊選擇檔案</h2>
+        <p class="dropzone-desc" data-i18n="importDropDesc">支援一次選取多個視窗的備份檔；匯入前可自由搜尋、編輯群組名稱、排除已開啟分頁，並以休眠狀態載入不佔記憶體。</p>
+        <button type="button" id="pickFilesHeroBtn" class="page-btn page-btn-primary page-btn-lg" data-i18n="importPickFilesBtn">選擇備份檔案 (.json)</button>
+      </div>
+    </main>
+
+    <!-- 編輯與選擇工作台 (載入檔案後顯示) -->
+    <div class="import-workbench" id="workbench" hidden>
+      <!-- 已載入檔案列 -->
+      <div class="loaded-files-bar" id="loadedFilesBar"></div>
+
+      <div class="workbench-grid">
+        <!-- 左側：統計、篩選與群組導覽 -->
+        <aside class="workbench-sidebar">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-value" id="statTotalTabs">0</span>
+              <span class="stat-label" data-i18n="importStatTotal">總分頁</span>
+            </div>
+            <div class="stat-card stat-card-accent">
+              <span class="stat-value" id="statSelectedTabs">0</span>
+              <span class="stat-label" data-i18n="importStatSelected">已選取</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="statGroupsCount">0</span>
+              <span class="stat-label" data-i18n="importStatGroups">群組數</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="statOpenDupes">0</span>
+              <span class="stat-label" data-i18n="importStatAlreadyOpen">已開啟</span>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <label for="pageSearchInput" class="sidebar-block-title" data-i18n="importSearchLabel">搜尋與篩選</label>
+            <div class="search-box-wrap">
+              <input type="search" id="pageSearchInput" class="page-input" data-i18n-placeholder="importFilterPlaceholder" placeholder="篩選要匯入的分頁或群組..." autocomplete="off">
+            </div>
+            <div class="filter-pills" id="categoryFilterPills">
+              <button type="button" class="filter-pill active" data-category="all" data-i18n="importCatAll">全部</button>
+              <button type="button" class="filter-pill" data-category="pinned" data-i18n="importCatPinned">固定</button>
+              <button type="button" class="filter-pill" data-category="grouped" data-i18n="importCatGrouped">群組</button>
+              <button type="button" class="filter-pill" data-category="ungrouped" data-i18n="importCatUngrouped">未分組</button>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-block-title" data-i18n="importQuickActionsLabel">快速選取</div>
+            <div class="quick-actions-grid">
+              <button type="button" id="pageSelectAllBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importSelectAll">全選</button>
+              <button type="button" id="pageDeselectAllBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importDeselectAll">取消全選</button>
+              <button type="button" id="pageInvertBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importInvertSelection">反選</button>
+              <button type="button" id="pageExcludeOpenBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importExcludeOpenBtn">排除已開啟</button>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-block-title" data-i18n="importOrganizeLabel">群組整理與分類</div>
+            <div class="organize-actions">
+              <button type="button" id="groupSelectedBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importGroupSelectedBtn">📁 已選加入新群組</button>
+              <div class="move-selected-row">
+                <select id="moveSelectedTargetSelect" class="page-select page-select-sm"></select>
+                <button type="button" id="moveSelectedBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importMoveSelectedBtn">移至</button>
+              </div>
+            </div>
+            <p class="sidebar-drag-tip" data-i18n="importDragTip">💡 可直接拖曳分頁調整順序，或拖曳至其他群組與左側導覽列進行分類。</p>
+          </div>
+
+          <div class="sidebar-block sidebar-nav-block">
+            <div class="sidebar-block-title" data-i18n="importGroupNavLabel">群組快速導覽</div>
+            <div class="group-nav-list" id="groupNavList"></div>
+          </div>
+        </aside>
+
+        <!-- 右側：分頁與群組編輯清單 -->
+        <main class="workbench-main">
+          <div class="sections-list" id="pageItemsList"></div>
+          <div class="page-empty-filter" id="pageEmptyFilter" hidden>
+            <div class="empty-filter-icon" aria-hidden="true">🔍</div>
+            <span data-i18n="importNoFilterMatch">找不到相符的匯入項目</span>
+          </div>
+        </main>
+      </div>
+
+      <!-- 底部固定執行列 -->
+      <footer class="workbench-footer">
+        <div class="footer-left">
+          <span id="pageSelectedSummary" class="footer-summary"></span>
+        </div>
+        <div class="footer-right">
+          <label class="footer-option">
+            <span data-i18n="importTargetWindowLabel">匯入位置：</span>
+            <select id="targetWindowSelect" class="page-select">
+              <option value="current" data-i18n="importTargetCurrentWindow">目前視窗</option>
+              <option value="new" data-i18n="importTargetNewWindow">新視窗</option>
+            </select>
+          </label>
+          <label class="footer-checkbox">
+            <input type="checkbox" id="closeAfterImportCheckbox" checked>
+            <span data-i18n="importCloseTabAfter">匯入後關閉此分頁</span>
+          </label>
+          <button type="button" id="pageConfirmImportBtn" class="page-btn page-btn-primary page-btn-lg"></button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 新增群組彈窗 (Native Dialog) -->
+    <dialog id="newGroupDialog" class="page-dialog" closedby="any" aria-labelledby="newGroupDialogTitle">
+      <div class="page-dialog-card">
+        <div class="page-dialog-header">
+          <span class="page-dialog-title" id="newGroupDialogTitle" data-i18n="importNewGroupModalTitle">新增分頁群組</span>
+          <button type="button" id="closeNewGroupDialogBtn" class="page-dialog-close" data-i18n-aria="closeDialog" aria-label="關閉對話框">&times;</button>
+        </div>
+        <div class="page-dialog-body">
+          <label for="newGroupNameInput" class="sidebar-block-title" data-i18n="groupNameLabel">群組名稱</label>
+          <input type="text" id="newGroupNameInput" class="page-input" data-i18n-placeholder="groupNamePlaceholder" placeholder="輸入群組名稱..." autocomplete="off">
+
+          <span class="sidebar-block-title" data-i18n="groupColorLabel">群組色彩</span>
+          <div class="dialog-color-grid" id="newGroupColorGrid"></div>
+        </div>
+        <div class="page-dialog-footer">
+          <button type="button" id="cancelNewGroupBtn" class="page-btn page-btn-ghost" data-i18n="cancel">取消</button>
+          <button type="button" id="confirmNewGroupBtn" class="page-btn page-btn-primary" data-i18n="create">建立</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 全頁拖曳覆蓋提示 -->
+    <div class="drag-overlay" id="dragOverlay" hidden>
+      <div class="drag-overlay-box">
+        <span class="drag-overlay-icon" aria-hidden="true">📂</span>
+        <span data-i18n="importDropOverlayText">放開滑鼠以載入備份檔案</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息條 (Toast) -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="src/importPage.js"></script>
+</body>
+</html>

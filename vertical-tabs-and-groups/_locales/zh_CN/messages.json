@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "垂直标签页与标签页群组",
+    "description": "附加组件简体中文名称"
+  },
+  "extensionDescription": {
+    "message": "Firefox 侧边栏垂直标签页，原生继承并管理标签页群组、标签页睡眠休眠省电、重复标签页清理、多账号容器标签整合与智能排序。",
+    "description": "附加组件简体中文描述"
+  }
+}

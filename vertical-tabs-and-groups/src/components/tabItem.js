@@ -26,7 +26,9 @@ export class TabItemComponent {
     // 提示說明 (包含休眠與容器資訊)
     const containerPrefix = containerMeta ? `[${containerMeta.name}] ` : '';
     const sleepSuffix = tab.discarded ? ` (${t('discardedTooltip')})` : '';
-    item.title = `${containerPrefix}${tab.title || ''}${sleepSuffix}\n${tab.url || ''}`;
+    const tabTitle = tab.title || t('defaultTabTitle');
+    item.title = `${containerPrefix}${tabTitle}${sleepSuffix}\n${tab.url || ''}`;
+    item.setAttribute('aria-label', `${containerPrefix}${tabTitle}${sleepSuffix}`);
     item.draggable = true;
 
     // 0. Firefox 多帳號容器色彩邊條 (Container Stripe)

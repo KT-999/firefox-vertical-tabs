@@ -56,12 +56,14 @@ export function findDuplicateTabs(tabs) {
 }
 
 export class ToolbarComponent {
-  constructor({ store, onSearchChange, onToast, onExportTabs, onImportTabs }) {
+  constructor({ store, onSearchChange, onToast, onExportTabs, onImportTabs, onBackupAllWindows, onOpenBackupSettings }) {
     this.store = store;
     this.onSearchChange = onSearchChange;
     this.onToast = onToast;
     this.onExportTabs = onExportTabs;
     this.onImportTabs = onImportTabs;
+    this.onBackupAllWindows = onBackupAllWindows;
+    this.onOpenBackupSettings = onOpenBackupSettings;
 
     this.totalTabCountEl = document.getElementById('totalTabCount');
     this.searchToggleBtn = document.getElementById('searchToggleBtn');
@@ -185,31 +187,49 @@ export class ToolbarComponent {
       {
         icon: '🌐',
         label: t('sortByDomain'),
-        action: () => this.store.sortByDomain()
+        action: async () => {
+          await this.store.sortByDomain();
+          if (this.onToast) this.onToast(t('sortedByDomainMsg'));
+        }
       },
       {
         icon: '🔤',
         label: t('sortByTitle'),
-        action: () => this.store.sortByTitle()
+        action: async () => {
+          await this.store.sortByTitle();
+          if (this.onToast) this.onToast(t('sortedByTitleMsg'));
+        }
       },
       {
         icon: '📁',
         label: t('autoGroupByDomain'),
         action: async () => {
-          await this.store.autoGroupByDomain();
-          if (this.onToast) this.onToast(t('autoGroupSuccessMsg'));
+          const count = await this.store.autoGroupByDomain();
+          if (this.onToast) {
+            this.onToast(count > 0 ? t('autoGroupSuccessMsg') : t('noAutoGroupMsg'));
+          }
         }
       },
       { divider: true },
       {
         icon: this.store.isCompact ? '☑️' : '◻️',
         label: t('compactMode'),
-        action: () => this.store.toggleCompactMode()
+        action: () => {
+          this.store.toggleCompactMode();
+          if (this.onToast) {
+            this.onToast(this.store.isCompact ? t('compactModeOnMsg') : t('compactModeOffMsg'));
+          }
+        }
       },
       {
         icon: this.store.autoCollapseInactive ? '☑️' : '◻️',
         label: t('autoCollapseInactive'),
-        action: () => this.store.toggleAutoCollapseInactive()
+        action: () => {
+          this.store.toggleAutoCollapseInactive();
+          if (this.onToast) {
+            this.onToast(this.store.autoCollapseInactive ? t('autoCollapseOnMsg') : t('autoCollapseOffMsg'));
+          }
+        }
       },
       { divider: true },
       {
@@ -217,6 +237,20 @@ export class ToolbarComponent {
         label: t('exportTabsMenu'),
         action: () => {
           if (this.onExportTabs) this.onExportTabs();
+        }
+      },
+      {
+        icon: '📦',
+        label: t('backupAllWindowsMenu'),
+        action: () => {
+          if (this.onBackupAllWindows) this.onBackupAllWindows();
+        }
+      },
+      {
+        icon: '⏰',
+        label: t('backupSettingsMenu'),
+        action: () => {
+          if (this.onOpenBackupSettings) this.onOpenBackupSettings();
         }
       },
       {

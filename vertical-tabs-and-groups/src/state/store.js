@@ -58,6 +58,7 @@ export class TabStore {
     await this.refreshContainers();
 
     await this.refresh();
+    return groupedCount;
   }
 
   /**
@@ -315,6 +316,7 @@ export class TabStore {
       } catch (e) {}
     }
 
+    let groupedCount = 0;
     // 針對擁有 2 個分頁以上的相同網域建立分組
     for (const [domain, tabIds] of domainMap.entries()) {
       if (tabIds.length >= 2) {
@@ -325,6 +327,7 @@ export class TabStore {
               title: domain,
               color: DEFAULT_GROUP_COLOR
             });
+            groupedCount++;
           }
         } catch (e) {
           console.debug('autoGroupByDomain error:', e);

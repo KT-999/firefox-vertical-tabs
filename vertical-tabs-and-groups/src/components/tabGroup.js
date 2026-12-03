@@ -46,11 +46,15 @@ export class TabGroupComponent {
     header.appendChild(pill);
 
     // 右側箭頭指示
+    const toggleLabel = isCollapsed ? t('expandGroup') : t('collapseGroup');
     const chevron = document.createElement('div');
     chevron.className = 'group-chevron';
+    chevron.title = toggleLabel;
+    chevron.setAttribute('aria-label', toggleLabel);
     const chevronSvg = createSvgIcon('M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z', 16, 16);
     chevron.appendChild(chevronSvg);
     header.appendChild(chevron);
+    header.setAttribute('aria-label', `${group.title || t('defaultGroupTitle')} (${tabCount})`);
 
     // 點擊收合/展開
     header.addEventListener('click', (e) => {

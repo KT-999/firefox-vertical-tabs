@@ -53,7 +53,7 @@ export class TopGroupsBarComponent {
         const chip = document.createElement('button');
         chip.className = 'top-group-chip';
         chip.dataset.groupId = group.id;
-        chip.title = `${group.title || t('defaultGroupTitle')} (${groupTabsCount})`;
+        chip.title = t('topGroupChipTooltip', { title: group.title || t('defaultGroupTitle'), count: groupTabsCount });
         chip.style.backgroundColor = colorDef.bg;
         chip.style.color = colorDef.main;
         chip.style.borderColor = colorDef.main;

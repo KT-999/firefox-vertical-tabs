@@ -2,6 +2,7 @@
  * 瀏覽器分頁與群組 API 封裝服務
  */
 import { TAB_GROUP_ID_NONE } from '../config/constants.js';
+import { t } from '../i18n/index.js';
 
 const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
@@ -243,7 +244,7 @@ export class TabService {
     try {
       // 建立書籤資料夾
       const folder = await extApi.bookmarks.create({
-        title: groupTitle || '分頁群組'
+        title: groupTitle || t('defaultGroupTitle')
       });
 
       // 在該資料夾內建立所有分頁的書籤

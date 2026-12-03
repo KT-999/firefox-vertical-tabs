@@ -2,6 +2,7 @@
  * 固定分頁元件 (Pinned Tabs Grid)
  */
 import { TabService } from '../services/tabService.js';
+import { t } from '../i18n/index.js';
 
 export class PinnedTabsComponent {
   constructor({ containerId, gridId, onContextMenu, onDragStart, onDragEnd }) {
@@ -26,7 +27,9 @@ export class PinnedTabsComponent {
     pinnedTabs.forEach(tab => {
       const btn = document.createElement('button');
       btn.className = `pinned-tab-btn ${tab.active ? 'active' : ''}`;
-      btn.title = `${tab.title}\n${tab.url || ''}`;
+      const tabTitle = tab.title || t('defaultTabTitle');
+      btn.title = `${tabTitle}\n${tab.url || ''}`;
+      btn.setAttribute('aria-label', tabTitle);
       btn.draggable = true;
 
       // Favicon

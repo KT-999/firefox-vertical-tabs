@@ -11,8 +11,16 @@ import { TabItemComponent } from './components/tabItem.js';
 import { ContextMenuComponent } from './components/contextMenu.js';
 import { GroupModalComponent } from './components/groupModal.js';
 import { ImportModalComponent } from './components/importModal.js';
+import { BackupModalComponent } from './components/backupModal.js';
 import { ToastComponent } from './components/toast.js';
-import { buildExportPayload, downloadExportFile, parseImportJson } from './services/sessionService.js';
+import {
+  buildExportPayload,
+  buildBackupRelativePath,
+  generateExportFilename,
+  downloadExportFile,
+  parseImportJson
+} from './services/sessionService.js';
+import { getBackupSettings, runMultiWindowBackup } from './services/backupService.js';
 import { TAB_GROUP_ID_NONE } from './config/constants.js';
 import { applyDomTranslations, t } from './i18n/index.js';
 
@@ -50,6 +58,11 @@ class VerticalTabsApp {
       onToast: (msg) => this.toast.show(msg)
     });
 
+    this.backupModal = new BackupModalComponent({
+      dialogId: 'backupModal',
+      onToast: (msg) => this.toast.show(msg)
+    });
+
     if (this.importFileInput) {
       this.importFileInput.addEventListener('change', (e) => this.handleImportFileSelected(e));
     }
@@ -60,7 +73,9 @@ class VerticalTabsApp {
       onSearchChange: (query) => this.store.setSearchQuery(query),
       onToast: (msg) => this.toast.show(msg),
       onExportTabs: () => this.exportCurrentTabs(),
-      onImportTabs: () => this.triggerImportFilePicker()
+      onBackupAllWindows: () => this.backupAllWindows(),
+      onOpenBackupSettings: () => this.backupModal.open(),
+      onImportTabs: () => this.openImportEditorTab()
     });
 
     // 5. 初始化頂部群組導覽列 (顯示當前群組與一鍵新增)
@@ -98,19 +113,94 @@ class VerticalTabsApp {
 
   /**
    * 匯出當前分頁與分頁群組狀態為 JSON 檔案
+   * 依使用者設定跳出「另存新檔」選擇路徑，或自動儲存至自訂備份資料夾與日期子資料夾
    */
-  exportCurrentTabs() {
+  async exportCurrentTabs() {
     const payload = buildExportPayload(this.store);
     if (payload.tabs.length === 0) {
       this.toast.show(t('exportNoTabsMsg'));
       return;
     }
 
-    downloadExportFile(payload);
-    this.toast.show(t('exportSuccessMsg', {
-      tabs: payload.tabs.length,
-      groups: payload.groups.length
-    }));
+    const settings = await getBackupSettings();
+    const now = new Date();
+    const baseFilename = generateExportFilename(now);
+    const targetFilename = settings.askPathOnManualExport
+      ? baseFilename
+      : buildBackupRelativePath({
+          baseFolder: settings.backupFolder,
+          filename: baseFilename,
+          date: now,
+          includeDateFolder: true
+        });
+
+    const result = await downloadExportFile(payload, targetFilename, {
+      saveAs: settings.askPathOnManualExport
+    });
+
+    if (result?.canceled) return;
+
+    if (result?.ok) {
+      this.toast.show(t('exportSuccessMsg', {
+        tabs: payload.tabs.length,
+        groups: payload.groups.length
+      }));
+    } else {
+      this.toast.show(t('exportFailedMsg'));
+    }
+  }
+
+  /**
+   * 立即備份所有視窗的分頁與群組至 <backupFolder>/<YYYY-MM-DD>/
+   */
+  async backupAllWindows() {
+    const result = await runMultiWindowBackup({ trigger: 'manual' });
+    if (result.empty) {
+      this.toast.show(t('exportNoTabsMsg'));
+      return;
+    }
+
+    if (result.ok) {
+      this.toast.show(t('backupAllSuccessMsg', {
+        windows: result.windowsCount,
+        tabs: result.tabsCount,
+        folder: result.folderPath
+      }));
+    } else {
+      this.toast.show(t('backupFailedMsg'));
+    }
+  }
+
+  /**
+   * 在目前活躍分頁右側開啟全頁「分頁匯入工作台」編輯用分頁
+   */
+  async openImportEditorTab() {
+    const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    if (!extApi?.tabs?.create || !extApi?.runtime?.getURL) {
+      this.triggerImportFilePicker();
+      return;
+    }
+
+    try {
+      const [activeTab] = await extApi.tabs.query({ active: true, currentWindow: true });
+      const windowId = activeTab?.windowId ?? this.store.currentWindowId ?? null;
+      const baseUrl = extApi.runtime.getURL('import.html');
+      const url = windowId !== null ? `${baseUrl}?windowId=${encodeURIComponent(windowId)}` : baseUrl;
+
+      const createOptions = {
+        url,
+        active: true
+      };
+      if (windowId !== null) createOptions.windowId = windowId;
+      if (activeTab && typeof activeTab.index === 'number') {
+        createOptions.index = activeTab.index + 1;
+      }
+
+      await extApi.tabs.create(createOptions);
+    } catch (err) {
+      console.warn('VerticalTabsApp: 開啟匯入編輯分頁失敗，降級為側邊欄選擇器', err);
+      this.triggerImportFilePicker();
+    }
   }
 
   /**

@@ -73,7 +73,7 @@
     </div>
 
     <!-- 固定分頁區塊 (Pinned Tabs) -->
-    <section class="pinned-section" id="pinnedSection" style="display: none;">
+    <section class="pinned-section" id="pinnedSection" style="display: none;" aria-label="固定分頁" data-i18n-aria="pinnedTabsSection">
       <div class="pinned-grid" id="pinnedGrid"></div>
       <div class="section-divider"></div>
     </section>
@@ -108,7 +108,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <span class="modal-title" id="modalTitle" data-i18n="editGroupTitle">編輯分頁群組</span>
-        <button id="closeModalBtn" class="close-icon-btn">&times;</button>
+        <button id="closeModalBtn" class="close-icon-btn" data-i18n-title="closeDialog" title="關閉對話框" aria-label="關閉對話框">&times;</button>
       </div>
       <div class="modal-body">
         <label for="groupNameInput" class="form-label" data-i18n="groupNameLabel">群組名稱</label>
@@ -164,6 +164,74 @@
           <button type="button" id="cancelImportModalBtn" class="btn btn-secondary" data-i18n="cancel">取消</button>
           <button type="button" id="confirmImportModalBtn" class="btn btn-primary" autofocus></button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 定時備份與匯出路徑設定彈窗 (Native Dialog) -->
+  <dialog id="backupModal" class="backup-dialog" closedby="any" aria-labelledby="backupModalTitle">
+    <div class="backup-dialog-card">
+      <div class="modal-header">
+        <span class="modal-title" id="backupModalTitle" data-i18n="backupModalTitle">匯出與定時備份設定</span>
+        <button type="button" id="closeBackupModalBtn" class="close-icon-btn" data-i18n-title="closeDialog" data-i18n-aria="closeDialog" title="關閉對話框" aria-label="關閉對話框">&times;</button>
+      </div>
+
+      <div class="backup-modal-body">
+        <!-- 匯出路徑設定 -->
+        <div class="backup-section">
+          <div class="backup-section-title" data-i18n="backupPathSectionTitle">匯出與備份路徑</div>
+          <label class="backup-checkbox-row">
+            <input type="checkbox" id="backupAskPathCheckbox" checked>
+            <span data-i18n="backupAskPathLabel">手動匯出時自行選擇儲存路徑（另存新檔）</span>
+          </label>
+          <div class="backup-field-group">
+            <label for="backupFolderInput" class="form-label" data-i18n="backupFolderLabel">備份資料夾名稱（位於瀏覽器下載目錄內）</label>
+            <input type="text" id="backupFolderInput" class="form-input" data-i18n-placeholder="backupFolderPlaceholder" placeholder="vertical-tabs-backups" autocomplete="off">
+          </div>
+          <div class="backup-field-group">
+            <span class="form-label" data-i18n="backupPathPreviewLabel">備份儲存結構預覽（自動依日期建立子資料夾）</span>
+            <div id="backupPathPreview" class="backup-path-preview"></div>
+          </div>
+          <p class="backup-hint" data-i18n="backupDateFolderHint">備份多個視窗時，每個視窗會分別存成獨立 JSON 檔，並依日期分類至 YYYY-MM-DD 子資料夾中。</p>
+        </div>
+
+        <div class="backup-divider"></div>
+
+        <!-- 定時自動備份 -->
+        <div class="backup-section">
+          <div class="backup-section-title" data-i18n="backupScheduleSectionTitle">定時自動備份</div>
+          <label class="backup-checkbox-row">
+            <input type="checkbox" id="backupEnabledCheckbox">
+            <span data-i18n="backupEnableLabel">啟用定時自動備份所有視窗</span>
+          </label>
+          <div class="backup-field-group">
+            <label for="backupIntervalSelect" class="form-label" data-i18n="backupIntervalLabel">備份頻率</label>
+            <select id="backupIntervalSelect" class="backup-select">
+              <option value="15" data-i18n="backupInterval15m">每 15 分鐘</option>
+              <option value="30" data-i18n="backupInterval30m">每 30 分鐘</option>
+              <option value="60" data-i18n="backupInterval1h">每 1 小時</option>
+              <option value="180" data-i18n="backupInterval3h">每 3 小時</option>
+              <option value="360" data-i18n="backupInterval6h">每 6 小時</option>
+              <option value="720" data-i18n="backupInterval12h">每 12 小時</option>
+              <option value="1440" data-i18n="backupInterval24h">每天（每 24 小時）</option>
+            </select>
+          </div>
+          <label class="backup-checkbox-row">
+            <input type="checkbox" id="backupIncludePrivateCheckbox">
+            <span data-i18n="backupIncludePrivateLabel">同時備份隱私瀏覽視窗</span>
+          </label>
+        </div>
+
+        <!-- 備份狀態與立即備份 -->
+        <div class="backup-status-box">
+          <div id="backupStatusText" class="backup-status-text"></div>
+          <button type="button" id="backupNowBtn" class="backup-now-btn" data-i18n="backupNowBtn">立即備份所有視窗</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="cancelBackupModalBtn" class="btn btn-secondary" data-i18n="cancel">取消</button>
+        <button type="button" id="saveBackupModalBtn" class="btn btn-primary" data-i18n="save">儲存</button>
       </div>
     </div>
   </dialog>

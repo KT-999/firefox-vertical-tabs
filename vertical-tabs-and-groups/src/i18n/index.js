@@ -3,6 +3,7 @@
  * 判斷 Firefox 介面語言設定：若非繁體中文 (zh-TW / zh-HK / zh-MO / zh-Hant) 則一律採用英文 (en)
  */
 import zhTW from './locales/zh-TW.js';
+import zhCN from './locales/zh-CN.js';
 import en from './locales/en.js';
 
 const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
@@ -28,20 +29,42 @@ export function detectLocale() {
 
   const normalized = lang.toLowerCase().replace('_', '-');
 
-  // 判斷是否為繁體中文環境 (zh-TW, zh-HK, zh-MO, zh-Hant 等)
+  // 判斷簡體中文環境 (zh-CN, zh-SG, zh-Hans 等)
+  if (
+    normalized === 'zh-cn' ||
+    normalized === 'zh-sg' ||
+    normalized.startsWith('zh-hans') ||
+    normalized.startsWith('zh-cn-') ||
+    normalized.startsWith('zh-sg-')
+  ) {
+    return 'zh-CN';
+  }
+
+  // 判斷繁體中文環境 (zh-TW, zh-HK, zh-MO, zh-Hant, 通用 zh 等)
   const isTraditionalChinese =
     normalized === 'zh-tw' ||
     normalized === 'zh-hk' ||
     normalized === 'zh-mo' ||
     normalized.startsWith('zh-hant') ||
     normalized.startsWith('zh-tw-') ||
-    normalized.startsWith('zh-hk-');
+    normalized.startsWith('zh-hk-') ||
+    normalized.startsWith('zh-mo-') ||
+    normalized === 'zh';
 
-  return isTraditionalChinese ? 'zh-TW' : 'en';
+  if (isTraditionalChinese) {
+    return 'zh-TW';
+  }
+
+  return 'en';
 }
 
 export const currentLocale = detectLocale();
-const messages = currentLocale === 'zh-TW' ? zhTW : en;
+const localeMap = {
+  'zh-TW': zhTW,
+  'zh-CN': zhCN,
+  'en': en
+};
+const messages = localeMap[currentLocale] || en;
 
 /**
  * 取得多國語系翻譯字串
@@ -80,5 +103,10 @@ export function applyDomTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     const key = el.getAttribute('data-i18n-placeholder');
     if (key) el.setAttribute('placeholder', t(key));
+  });
+
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+    const key = el.getAttribute('data-i18n-aria');
+    if (key) el.setAttribute('aria-label', t(key));
   });
 }

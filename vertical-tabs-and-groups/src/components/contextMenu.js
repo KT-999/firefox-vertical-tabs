@@ -110,8 +110,14 @@ export class ContextMenuComponent {
       {
         label: t('discardTab'),
         action: async () => {
-          await TabService.discardTab(tab.id);
-          if (onToast) onToast(t('discardSuccessMsg', { count: 1 }));
+          const res = await TabService.discardTab(tab.id);
+          if (onToast) {
+            if (res !== undefined) {
+              onToast(t('discardSuccessMsg', { count: 1 }));
+            } else {
+              onToast(t('discardFailedMsg'));
+            }
+          }
           store.refresh();
         }
       },
@@ -228,8 +234,12 @@ export class ContextMenuComponent {
         action: async () => {
           const title = group.title || t('defaultGroupTitle');
           const success = await TabService.saveGroupToBookmarks(title, groupTabs);
-          if (success && onToast) {
-            onToast(t('savedGroupToBookmarksMsg', { title, count: groupTabs.length }));
+          if (onToast) {
+            if (success) {
+              onToast(t('savedGroupToBookmarksMsg', { title, count: groupTabs.length }));
+            } else {
+              onToast(t('saveGroupToBookmarksFailedMsg'));
+            }
           }
         }
       },
