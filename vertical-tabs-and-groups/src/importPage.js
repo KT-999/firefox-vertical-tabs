@@ -112,6 +112,13 @@ class ImportPageApp {
     applyDomTranslations();
     document.title = t('importPageTitle');
 
+    const version = extApi?.runtime?.getManifest?.()?.version;
+    const versionBadge = document.getElementById('importVersionBadge');
+    if (version && versionBadge) {
+      versionBadge.textContent = `v${version}`;
+      versionBadge.hidden = false;
+    }
+
     await this._loadBrowserContext();
     this._bindEvents();
     this._renderAll();

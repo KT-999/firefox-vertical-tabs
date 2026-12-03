@@ -39,6 +39,7 @@ class VerticalTabsApp {
   async init() {
     // 1. 自動依 Firefox 介面語系翻譯 DOM 靜態文字
     applyDomTranslations();
+    this.renderVersionBadge();
 
     // 2. 初始化輕量級提示條 (Toast)
     this.toast = new ToastComponent('toastContainer');
@@ -109,6 +110,20 @@ class VerticalTabsApp {
 
     // 9. 載入初始資料
     await this.store.init();
+  }
+
+  /**
+   * 動態讀取 manifest.json 版號並顯示於頂部工具列
+   */
+  renderVersionBadge() {
+    const badgeEl = document.getElementById('appVersionBadge');
+    if (!badgeEl) return;
+    const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    const version = extApi?.runtime?.getManifest?.()?.version;
+    if (version) {
+      badgeEl.textContent = `v${version}`;
+      badgeEl.title = `v${version}`;
+    }
   }
 
   /**

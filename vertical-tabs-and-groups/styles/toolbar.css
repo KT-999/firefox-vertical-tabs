@@ -31,6 +31,19 @@
   border-radius: 10px;
 }
 
+.version-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  opacity: 0.8;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.version-badge:empty {
+  display: none;
+}
+
 .toolbar-actions {
   display: flex;
   align-items: center;
