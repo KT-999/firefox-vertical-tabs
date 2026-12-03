@@ -25,7 +25,8 @@ export const DEFAULT_BACKUP_SETTINGS = {
   intervalMinutes: 60,
   backupFolder: DEFAULT_BACKUP_FOLDER,
   askPathOnManualExport: true,
-  includePrivateWindows: false
+  includePrivateWindows: false,
+  skipIfUnchanged: true
 };
 
 /**
@@ -44,8 +45,28 @@ export function normalizeBackupSettings(raw = {}) {
     askPathOnManualExport: raw.askPathOnManualExport !== undefined
       ? Boolean(raw.askPathOnManualExport)
       : DEFAULT_BACKUP_SETTINGS.askPathOnManualExport,
-    includePrivateWindows: Boolean(raw.includePrivateWindows)
+    includePrivateWindows: Boolean(raw.includePrivateWindows),
+    skipIfUnchanged: raw.skipIfUnchanged !== undefined
+      ? Boolean(raw.skipIfUnchanged)
+      : DEFAULT_BACKUP_SETTINGS.skipIfUnchanged
   };
+}
+
+/**
+ * 計算所有視窗分頁與群組的穩定指紋，用於判斷自上次備份以來是否有變動
+ */
+function computeSnapshotHash(preparedWindows) {
+  const normalized = preparedWindows.map(({ payload }) => ({
+    groups: (payload.groups || []).map((g) => [g.id, g.title, g.color]),
+    tabs: (payload.tabs || []).map((tab) => [tab.url, tab.pinned, tab.groupId, tab.cookieStoreId])
+  }));
+  const str = JSON.stringify(normalized);
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${str.length}:${(hash >>> 0).toString(16)}`;
 }
 
 /**
@@ -214,11 +235,28 @@ export async function runMultiWindowBackup({
       return {
         ok: true,
         empty: true,
+        skipped: false,
         windowsCount: 0,
         tabsCount: 0,
         groupsCount: 0,
         folderPath
       };
+    }
+
+    const snapshotHash = computeSnapshotHash(preparedWindows);
+    if (trigger === 'scheduled' && cfg.skipIfUnchanged) {
+      const prevStatus = await getBackupStatus();
+      if (prevStatus && !prevStatus.lastError && prevStatus.lastSnapshotHash === snapshotHash) {
+        return {
+          ok: true,
+          empty: false,
+          skipped: true,
+          windowsCount: 0,
+          tabsCount: 0,
+          groupsCount: 0,
+          folderPath
+        };
+      }
     }
 
     for (let i = 0; i < totalWindows; i++) {
@@ -242,7 +280,10 @@ export async function runMultiWindowBackup({
         includeDateFolder: true
       });
 
-      const result = await downloadExportFile(payload, relativePath, { saveAs: false });
+      const result = await downloadExportFile(payload, relativePath, {
+        saveAs: false,
+        eraseFromHistory: true
+      });
       if (result.ok) {
         exportedWindows++;
         exportedTabs += payload.tabs.length;
@@ -258,6 +299,7 @@ export async function runMultiWindowBackup({
       lastBackupGroups: exportedGroups,
       lastBackupFolder: folderPath,
       lastTrigger: trigger,
+      lastSnapshotHash: exportedWindows > 0 ? snapshotHash : null,
       lastError: exportedWindows === 0 ? 'DOWNLOAD_FAILED' : null
     };
     await saveBackupStatus(status);

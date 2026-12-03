@@ -172,11 +172,11 @@ export function buildBackupRelativePath({
 }
 
 /**
- * 監聽下載完成後釋放 Blob ObjectURL
+ * 監聽下載完成後釋放 Blob ObjectURL，並可選擇從下載清單/歷史中清除紀錄（不刪除硬碟檔案）
  */
-function scheduleObjectUrlCleanup(downloadId, url) {
+function scheduleDownloadCleanup(downloadId, url, { eraseFromHistory = false } = {}) {
   let cleaned = false;
-  const cleanup = () => {
+  const finalize = (isComplete = false) => {
     if (cleaned) return;
     cleaned = true;
     try {
@@ -191,6 +191,11 @@ function scheduleObjectUrlCleanup(downloadId, url) {
         // ignore
       }
     }
+    if (eraseFromHistory && isComplete && extApi?.downloads?.erase && downloadId !== undefined && downloadId !== null) {
+      extApi.downloads.erase({ id: downloadId }).catch(() => {
+        // ignore
+      });
+    }
   };
 
   let listener = null;
@@ -198,23 +203,36 @@ function scheduleObjectUrlCleanup(downloadId, url) {
     listener = (delta) => {
       if (delta.id !== downloadId) return;
       if (delta.state && (delta.state.current === 'complete' || delta.state.current === 'interrupted')) {
-        cleanup();
+        finalize(delta.state.current === 'complete');
       }
     };
     extApi.downloads.onChanged.addListener(listener);
+
+    // 防止極小檔案在註冊監聽前就已完成下載
+    if (extApi?.downloads?.search) {
+      extApi.downloads.search({ id: downloadId }).then((items) => {
+        const item = items?.[0];
+        if (item && (item.state === 'complete' || item.state === 'interrupted')) {
+          finalize(item.state === 'complete');
+        }
+      }).catch(() => {
+        // ignore
+      });
+    }
   }
 
   // 最長 60 秒後強制回收，避免記憶體外洩
-  setTimeout(cleanup, 60000);
+  setTimeout(() => finalize(false), 60000);
 }
 
 /**
  * 觸發瀏覽器下載 JSON 檔案
  * - saveAs: true 時會跳出作業系統「另存新檔」對話框，讓使用者自由選擇任意匯出路徑
  * - saveAs: false 時會直接儲存至 Firefox 下載目錄下的相對路徑 (自動建立子資料夾)
+ * - eraseFromHistory: true 時於下載完成後自動從下載清單與歷史中隱藏紀錄（不刪除實際檔案）
  */
 export async function downloadExportFile(payload, filename = generateExportFilename(), options = {}) {
-  const { saveAs = true } = options;
+  const { saveAs = true, eraseFromHistory = false } = options;
   const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -227,7 +245,7 @@ export async function downloadExportFile(payload, filename = generateExportFilen
         saveAs: Boolean(saveAs),
         conflictAction: 'uniquify'
       });
-      scheduleObjectUrlCleanup(downloadId, url);
+      scheduleDownloadCleanup(downloadId, url, { eraseFromHistory: Boolean(eraseFromHistory) });
       return { ok: true, canceled: false, downloadId, filename };
     } catch (err) {
       try {

@@ -70,6 +70,11 @@
         <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="搜尋已開啟分頁..." autocomplete="off">
         <button id="clearSearchBtn" class="clear-btn" data-i18n-title="clearSearchTooltip" title="清除搜尋">&times;</button>
       </div>
+      <div class="status-filter-bar" id="statusFilterBar">
+        <button type="button" class="status-filter-pill active" data-filter="all" data-i18n="filterAll">全部</button>
+        <button type="button" class="status-filter-pill" data-filter="audible" data-i18n="filterAudible">🔊 播放聲音</button>
+        <button type="button" class="status-filter-pill" data-filter="discarded" data-i18n="filterDiscarded">🌙 休眠中</button>
+      </div>
     </div>
 
     <!-- 固定分頁區塊 (Pinned Tabs) -->
@@ -217,9 +222,35 @@
             </select>
           </div>
           <label class="backup-checkbox-row">
+            <input type="checkbox" id="backupSkipUnchangedCheckbox" checked>
+            <span data-i18n="backupSkipUnchangedLabel">分頁與群組無變動時自動跳過備份</span>
+          </label>
+          <label class="backup-checkbox-row">
             <input type="checkbox" id="backupIncludePrivateCheckbox">
             <span data-i18n="backupIncludePrivateLabel">同時備份隱私瀏覽視窗</span>
           </label>
+        </div>
+
+        <div class="backup-divider"></div>
+
+        <!-- 省記憶體：自動休眠閒置分頁 -->
+        <div class="backup-section">
+          <div class="backup-section-title" data-i18n="autoDiscardSectionTitle">省記憶體：自動休眠閒置分頁</div>
+          <label class="backup-checkbox-row">
+            <input type="checkbox" id="autoDiscardEnabledCheckbox">
+            <span data-i18n="autoDiscardEnableLabel">自動休眠長時間未使用的背景分頁</span>
+          </label>
+          <div class="backup-field-group">
+            <label for="autoDiscardMinutesSelect" class="form-label" data-i18n="autoDiscardIdleLabel">閒置多久後休眠</label>
+            <select id="autoDiscardMinutesSelect" class="backup-select">
+              <option value="15" data-i18n="autoDiscard15m">15 分鐘</option>
+              <option value="30" data-i18n="autoDiscard30m">30 分鐘</option>
+              <option value="60" data-i18n="autoDiscard1h">1 小時</option>
+              <option value="120" data-i18n="autoDiscard2h">2 小時</option>
+              <option value="240" data-i18n="autoDiscard4h">4 小時</option>
+            </select>
+          </div>
+          <p class="backup-hint" data-i18n="autoDiscardHint">會自動排除目前使用中、已固定及正在播放聲音的分頁。</p>
         </div>
 
         <!-- 備份狀態與立即備份 -->

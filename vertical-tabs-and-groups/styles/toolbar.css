@@ -137,3 +137,37 @@
   font-size: 16px;
   line-height: 1;
 }
+
+/* 側邊欄分頁狀態快速篩選列 */
+.status-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.status-filter-pill {
+  flex: 1;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.status-filter-pill:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.status-filter-pill.active {
+  background-color: var(--bg-active);
+  color: var(--text-active);
+  border-color: var(--accent-color);
+  font-weight: 600;
+}

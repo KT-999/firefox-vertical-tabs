@@ -139,6 +139,28 @@ export default {
   importEmptySectionDropHint: '目前为空 — 可直接拖放标签页至此处加入',
   importDragHandleTooltip: '拖放以调整顺序或移至其他群组',
   importMoveToGroupTooltip: '转移至其他群组',
+  importExportJsonBtn: '💾 另存为 JSON',
+  importDragGroupTooltip: '拖放以调整群组排序',
+
+  // v1.2.0 新功能：无变动跳过、自动休眠、状态筛选与右键增强
+  backupSkipUnchangedLabel: '标签页与群组无变动时自动跳过备份',
+  autoDiscardSectionTitle: '省内存：自动休眠闲置标签页',
+  autoDiscardEnableLabel: '自动休眠长时间未使用的后台标签页',
+  autoDiscardIdleLabel: '闲置多久后休眠',
+  autoDiscard15m: '15 分钟',
+  autoDiscard30m: '30 分钟',
+  autoDiscard1h: '1 小时',
+  autoDiscard2h: '2 小时',
+  autoDiscard4h: '4 小时',
+  autoDiscardHint: '会自动排除当前使用中、已固定及正在播放声音的标签页。',
+  filterAll: '全部',
+  filterAudible: '🔊 播放声音',
+  filterDiscarded: '🌙 休眠中',
+  copyTabUrl: '复制标签页网址',
+  copiedTabUrlMsg: '已复制标签页网址至剪贴板',
+  closeTabsBelow: '关闭下方所有标签页',
+  copyGroupUrls: '复制群组内所有网址',
+  copiedGroupUrlsMsg: '已复制 {count} 个群组标签页网址至剪贴板',
 
   // 标签页项控制
   muteTab: '将标签页静音',

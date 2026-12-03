@@ -8,6 +8,10 @@ import {
   runMultiWindowBackup
 } from '../services/backupService.js';
 import {
+  getAutoDiscardSettings,
+  saveAutoDiscardSettings
+} from '../services/autoDiscardService.js';
+import {
   formatDateFolder,
   formatTimeStamp,
   sanitizeBackupFolder
@@ -29,7 +33,10 @@ export class BackupModalComponent {
     this.pathPreviewEl = document.getElementById('backupPathPreview');
     this.enabledCheckbox = document.getElementById('backupEnabledCheckbox');
     this.intervalSelect = document.getElementById('backupIntervalSelect');
+    this.skipUnchangedCheckbox = document.getElementById('backupSkipUnchangedCheckbox');
     this.includePrivateCheckbox = document.getElementById('backupIncludePrivateCheckbox');
+    this.autoDiscardEnabledCheckbox = document.getElementById('autoDiscardEnabledCheckbox');
+    this.autoDiscardMinutesSelect = document.getElementById('autoDiscardMinutesSelect');
     this.statusTextEl = document.getElementById('backupStatusText');
 
     this.isRunningBackup = false;
@@ -44,6 +51,7 @@ export class BackupModalComponent {
 
     this.folderInput?.addEventListener('input', () => this._updatePathPreview());
     this.enabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
+    this.autoDiscardEnabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
 
     this.saveBtn?.addEventListener('click', () => this._handleSave());
     this.backupNowBtn?.addEventListener('click', () => this._handleBackupNow());
@@ -59,16 +67,20 @@ export class BackupModalComponent {
   async open() {
     if (!this.dialog) return;
 
-    const [settings, status] = await Promise.all([
+    const [settings, status, autoDiscard] = await Promise.all([
       getBackupSettings(),
-      getBackupStatus()
+      getBackupStatus(),
+      getAutoDiscardSettings()
     ]);
 
     if (this.askPathCheckbox) this.askPathCheckbox.checked = Boolean(settings.askPathOnManualExport);
     if (this.folderInput) this.folderInput.value = settings.backupFolder;
     if (this.enabledCheckbox) this.enabledCheckbox.checked = Boolean(settings.enabled);
     if (this.intervalSelect) this.intervalSelect.value = String(settings.intervalMinutes);
+    if (this.skipUnchangedCheckbox) this.skipUnchangedCheckbox.checked = Boolean(settings.skipIfUnchanged);
     if (this.includePrivateCheckbox) this.includePrivateCheckbox.checked = Boolean(settings.includePrivateWindows);
+    if (this.autoDiscardEnabledCheckbox) this.autoDiscardEnabledCheckbox.checked = Boolean(autoDiscard.enabled);
+    if (this.autoDiscardMinutesSelect) this.autoDiscardMinutesSelect.value = String(autoDiscard.idleMinutes);
 
     this._syncIntervalDisabled();
     this._updatePathPreview();
@@ -91,13 +103,26 @@ export class BackupModalComponent {
       backupFolder: sanitizeBackupFolder(this.folderInput?.value || ''),
       enabled: Boolean(this.enabledCheckbox?.checked),
       intervalMinutes: Number(this.intervalSelect?.value || 60),
+      skipIfUnchanged: Boolean(this.skipUnchangedCheckbox?.checked),
       includePrivateWindows: Boolean(this.includePrivateCheckbox?.checked)
+    };
+  }
+
+  _collectAutoDiscardValues() {
+    return {
+      enabled: Boolean(this.autoDiscardEnabledCheckbox?.checked),
+      idleMinutes: Number(this.autoDiscardMinutesSelect?.value || 30),
+      excludePinned: true,
+      excludeAudible: true
     };
   }
 
   _syncIntervalDisabled() {
     if (this.intervalSelect && this.enabledCheckbox) {
       this.intervalSelect.disabled = !this.enabledCheckbox.checked;
+    }
+    if (this.autoDiscardMinutesSelect && this.autoDiscardEnabledCheckbox) {
+      this.autoDiscardMinutesSelect.disabled = !this.autoDiscardEnabledCheckbox.checked;
     }
   }
 
@@ -148,8 +173,12 @@ export class BackupModalComponent {
     if (this.isRunningBackup) return;
 
     const formValues = this._collectFormValues();
+    const autoDiscardValues = this._collectAutoDiscardValues();
     try {
-      const saved = await saveBackupSettings(formValues);
+      const [saved] = await Promise.all([
+        saveBackupSettings(formValues),
+        saveAutoDiscardSettings(autoDiscardValues)
+      ]);
       if (this.folderInput) this.folderInput.value = saved.backupFolder;
       this.close();
       if (this.onToast) {

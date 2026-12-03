@@ -286,9 +286,10 @@ class VerticalTabsApp {
     this.tabsListEl.replaceChildren();
 
     const tabsToRender = this.store.filteredUnpinnedTabs;
+    const hasActiveFilter = Boolean(this.store.searchQuery || this.store.statusFilter !== 'all');
 
-    // 搜尋無結果顯示
-    if (this.store.searchQuery && tabsToRender.length === 0) {
+    // 搜尋或篩選無結果顯示
+    if (hasActiveFilter && tabsToRender.length === 0) {
       this.emptySearchResultsEl.style.display = 'flex';
       return;
     }
@@ -315,7 +316,7 @@ class VerticalTabsApp {
             collapsed: false
           };
 
-          const isCollapsed = this.store.searchQuery
+          const isCollapsed = hasActiveFilter
             ? false
             : (this.store.collapsedGroups.has(gId) || groupMeta.collapsed);
 

@@ -77,6 +77,7 @@ export class ToolbarComponent {
     this.searchBarContainer = document.getElementById('searchBarContainer');
     this.searchInput = document.getElementById('searchInput');
     this.clearSearchBtn = document.getElementById('clearSearchBtn');
+    this.statusFilterBar = document.getElementById('statusFilterBar');
 
     this.initEvents();
   }
@@ -136,6 +137,19 @@ export class ToolbarComponent {
       this.toolsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.toggleToolsMenu();
+      });
+    }
+
+    // 狀態快速篩選列 (全部 / 播放聲音 / 休眠中)
+    if (this.statusFilterBar) {
+      this.statusFilterBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.status-filter-pill');
+        if (!btn) return;
+        const filter = btn.dataset.filter || 'all';
+        this.store.setStatusFilter(filter);
+        this.statusFilterBar.querySelectorAll('.status-filter-pill').forEach((el) => {
+          el.classList.toggle('active', el.dataset.filter === filter);
+        });
       });
     }
 
@@ -316,8 +330,16 @@ export class ToolbarComponent {
     }
   }
 
+  resetStatusFilter() {
+    this.store.setStatusFilter('all');
+    this.statusFilterBar?.querySelectorAll('.status-filter-pill').forEach((el) => {
+      el.classList.toggle('active', el.dataset.filter === 'all');
+    });
+  }
+
   clearSearch() {
     this.searchInput.value = '';
     this.onSearchChange('');
+    this.resetStatusFilter();
   }
 }

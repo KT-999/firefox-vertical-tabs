@@ -139,6 +139,28 @@ export default {
   importEmptySectionDropHint: '目前為空 — 可直接拖曳分頁至此處加入',
   importDragHandleTooltip: '拖曳以調整順序或移至其他群組',
   importMoveToGroupTooltip: '轉移至其他群組',
+  importExportJsonBtn: '💾 另存為 JSON',
+  importDragGroupTooltip: '拖曳以調整群組排序',
+
+  // v1.2.0 新功能：無變動跳過、自動休眠、狀態篩選與右鍵增強
+  backupSkipUnchangedLabel: '分頁與群組無變動時自動跳過備份',
+  autoDiscardSectionTitle: '省記憶體：自動休眠閒置分頁',
+  autoDiscardEnableLabel: '自動休眠長時間未使用的背景分頁',
+  autoDiscardIdleLabel: '閒置多久後休眠',
+  autoDiscard15m: '15 分鐘',
+  autoDiscard30m: '30 分鐘',
+  autoDiscard1h: '1 小時',
+  autoDiscard2h: '2 小時',
+  autoDiscard4h: '4 小時',
+  autoDiscardHint: '會自動排除目前使用中、已固定及正在播放聲音的分頁。',
+  filterAll: '全部',
+  filterAudible: '🔊 播放聲音',
+  filterDiscarded: '🌙 休眠中',
+  copyTabUrl: '複製分頁網址',
+  copiedTabUrlMsg: '已複製分頁網址至剪貼簿',
+  closeTabsBelow: '關閉下方所有分頁',
+  copyGroupUrls: '複製群組內所有網址',
+  copiedGroupUrlsMsg: '已複製 {count} 個群組分頁網址至剪貼簿',
 
   // 分頁項目控制
   muteTab: '將分頁靜音',

@@ -14,6 +14,7 @@ export class TabStore {
     this.selectedTabIds = new Set();
     this.lastSelectedTabId = null;
     this.searchQuery = '';
+    this.statusFilter = 'all'; // 'all' | 'audible' | 'discarded'
     this.draggedTabId = null;
     this.isCompact = false;
     this.autoCollapseInactive = false;
@@ -58,7 +59,6 @@ export class TabStore {
     await this.refreshContainers();
 
     await this.refresh();
-    return groupedCount;
   }
 
   /**
@@ -336,6 +336,12 @@ export class TabStore {
     }
 
     await this.refresh();
+    return groupedCount;
+  }
+
+  setStatusFilter(filter) {
+    this.statusFilter = filter || 'all';
+    this.notify();
   }
 
   get pinnedTabs() {
@@ -343,7 +349,14 @@ export class TabStore {
   }
 
   get filteredUnpinnedTabs() {
-    const unpinned = this.allTabs.filter(t => !t.pinned);
+    let unpinned = this.allTabs.filter(t => !t.pinned);
+
+    if (this.statusFilter === 'audible') {
+      unpinned = unpinned.filter(tab => Boolean(tab.audible || tab.mutedInfo?.muted));
+    } else if (this.statusFilter === 'discarded') {
+      unpinned = unpinned.filter(tab => Boolean(tab.discarded));
+    }
+
     if (!this.searchQuery) return unpinned;
 
     const q = this.searchQuery.toLowerCase();

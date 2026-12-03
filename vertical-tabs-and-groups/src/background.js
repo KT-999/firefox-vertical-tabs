@@ -1,6 +1,6 @@
 /**
  * 背景事件腳本 (Background Event Page)
- * 負責管理定時自動備份排程 (browser.alarms) 與執行多視窗分頁備份
+ * 負責管理定時自動備份排程、多視窗分頁備份，以及閒置分頁自動休眠
  */
 import {
   BACKUP_ALARM_NAME,
@@ -9,30 +9,47 @@ import {
   syncBackupAlarm,
   runMultiWindowBackup
 } from './services/backupService.js';
+import {
+  AUTODISCARD_ALARM_NAME,
+  AUTODISCARD_SETTINGS_KEY,
+  getAutoDiscardSettings,
+  syncAutoDiscardAlarm,
+  runAutoDiscardSweep
+} from './services/autoDiscardService.js';
 
 const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
-async function initBackupSchedule() {
-  const settings = await getBackupSettings();
-  await syncBackupAlarm(settings);
+async function initBackgroundSchedules() {
+  const [backupSettings, autoDiscardSettings] = await Promise.all([
+    getBackupSettings(),
+    getAutoDiscardSettings()
+  ]);
+  await Promise.all([
+    syncBackupAlarm(backupSettings),
+    syncAutoDiscardAlarm(autoDiscardSettings)
+  ]);
 }
 
 if (extApi?.runtime?.onInstalled) {
   extApi.runtime.onInstalled.addListener(() => {
-    initBackupSchedule();
+    initBackgroundSchedules();
   });
 }
 
 if (extApi?.runtime?.onStartup) {
   extApi.runtime.onStartup.addListener(() => {
-    initBackupSchedule();
+    initBackgroundSchedules();
   });
 }
 
 if (extApi?.storage?.onChanged) {
   extApi.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes[BACKUP_SETTINGS_KEY]) {
+    if (areaName !== 'local') return;
+    if (changes[BACKUP_SETTINGS_KEY]) {
       syncBackupAlarm(changes[BACKUP_SETTINGS_KEY].newValue);
+    }
+    if (changes[AUTODISCARD_SETTINGS_KEY]) {
+      syncAutoDiscardAlarm(changes[AUTODISCARD_SETTINGS_KEY].newValue);
     }
   });
 }
@@ -41,6 +58,8 @@ if (extApi?.alarms?.onAlarm) {
   extApi.alarms.onAlarm.addListener((alarm) => {
     if (alarm?.name === BACKUP_ALARM_NAME) {
       runMultiWindowBackup({ trigger: 'scheduled' });
+    } else if (alarm?.name === AUTODISCARD_ALARM_NAME) {
+      runAutoDiscardSweep();
     }
   });
 }

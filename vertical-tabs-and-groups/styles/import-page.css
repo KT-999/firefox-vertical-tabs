@@ -1197,3 +1197,32 @@ dialog.page-dialog::backdrop {
   background-color: var(--bg-secondary);
   border-top: 1px solid var(--border-color);
 }
+
+/* 群組卡片拖曳排序樣式 */
+.group-drag-handle {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: grab;
+  padding: 2px 3px;
+  border-radius: 4px;
+  opacity: 0.6;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.section-header:hover .group-drag-handle {
+  opacity: 1;
+}
+
+.section-card.is-group-dragging {
+  opacity: 0.45;
+}
+
+.section-card.group-drop-before {
+  box-shadow: 0 -3px 0 0 var(--accent-color);
+}
+
+.section-card.group-drop-after {
+  box-shadow: 0 3px 0 0 var(--accent-color);
+}

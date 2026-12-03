@@ -5,7 +5,13 @@
  * 遵循 Mozilla AMO 安全規範，全程不使用 .innerHTML。
  */
 import { GROUP_COLORS, DEFAULT_GROUP_COLOR } from './config/constants.js';
-import { parseImportJson, importSelectedTabs } from './services/sessionService.js';
+import {
+  EXPORT_FORMAT_VERSION,
+  parseImportJson,
+  importSelectedTabs,
+  generateExportFilename,
+  downloadExportFile
+} from './services/sessionService.js';
 import { ToastComponent } from './components/toast.js';
 import { createSvgIcon } from './utils/dom.js';
 import { applyDomTranslations, t } from './i18n/index.js';
@@ -24,6 +30,7 @@ class ImportPageApp {
     this.fileInput = document.getElementById('pageFileInput');
     this.viewModeSwitch = document.getElementById('viewModeSwitch');
     this.newGroupBtn = document.getElementById('newGroupBtn');
+    this.exportOrganizedBtn = document.getElementById('exportOrganizedBtn');
     this.addFilesBtn = document.getElementById('addFilesBtn');
     this.clearFilesBtn = document.getElementById('clearFilesBtn');
     this.dropStage = document.getElementById('dropStage');
@@ -85,6 +92,7 @@ class ImportPageApp {
 
     // 拖曳狀態
     this.draggedTabUid = null;
+    this.draggedGroupId = null;
     this.dragCounter = 0;
 
     // 新增群組彈窗狀態
@@ -225,8 +233,9 @@ class ImportPageApp {
       this._renderList();
     });
 
-    // 新增群組 & 批次整理
+    // 新增群組、另存 JSON & 批次整理
     this.newGroupBtn?.addEventListener('click', () => this._openNewGroupDialog(false));
+    this.exportOrganizedBtn?.addEventListener('click', () => this._exportOrganizedJson());
     this.groupSelectedBtn?.addEventListener('click', () => {
       if (this.selectedUids.size === 0) {
         this.toast.show(t('importNoSelectedToMoveMsg'));
@@ -262,9 +271,9 @@ class ImportPageApp {
       if (e.target === this.newGroupDialog) this.newGroupDialog.close();
     });
 
-    // 全頁拖曳載入外部 JSON 檔案 (忽略內部分頁拖曳)
+    // 全頁拖曳載入外部 JSON 檔案 (忽略內部分頁或群組拖曳)
     window.addEventListener('dragenter', (e) => {
-      if (this.draggedTabUid || !e.dataTransfer?.types?.includes('Files')) return;
+      if (this.draggedTabUid || this.draggedGroupId || !e.dataTransfer?.types?.includes('Files')) return;
       e.preventDefault();
       this.dragCounter++;
       if (this.loadedFiles.length > 0) {
@@ -275,13 +284,13 @@ class ImportPageApp {
     });
 
     window.addEventListener('dragover', (e) => {
-      if (this.draggedTabUid || !e.dataTransfer?.types?.includes('Files')) return;
+      if (this.draggedTabUid || this.draggedGroupId || !e.dataTransfer?.types?.includes('Files')) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
     });
 
     window.addEventListener('dragleave', (e) => {
-      if (this.draggedTabUid || !e.dataTransfer?.types?.includes('Files')) return;
+      if (this.draggedTabUid || this.draggedGroupId || !e.dataTransfer?.types?.includes('Files')) return;
       this.dragCounter = Math.max(0, this.dragCounter - 1);
       if (this.dragCounter === 0) {
         if (this.dragOverlay) this.dragOverlay.hidden = true;
@@ -290,7 +299,7 @@ class ImportPageApp {
     });
 
     window.addEventListener('drop', async (e) => {
-      if (this.draggedTabUid || !e.dataTransfer?.files?.length) return;
+      if (this.draggedTabUid || this.draggedGroupId || !e.dataTransfer?.files?.length) return;
       e.preventDefault();
       this.dragCounter = 0;
       if (this.dragOverlay) this.dragOverlay.hidden = true;
@@ -582,9 +591,75 @@ class ImportPageApp {
   }
 
   _clearAllDragIndicators() {
-    document.querySelectorAll('.is-dragging, .drop-before, .drop-after, .is-drag-target').forEach((el) => {
-      el.classList.remove('is-dragging', 'drop-before', 'drop-after', 'is-drag-target');
+    document.querySelectorAll('.is-dragging, .drop-before, .drop-after, .is-drag-target, .is-group-dragging, .group-drop-before, .group-drop-after').forEach((el) => {
+      el.classList.remove('is-dragging', 'drop-before', 'drop-after', 'is-drag-target', 'is-group-dragging', 'group-drop-before', 'group-drop-after');
     });
+  }
+
+  _reorderGroup(draggedGroupId, targetGroupId, position) {
+    if (!draggedGroupId || !targetGroupId || draggedGroupId === targetGroupId) return;
+    const fromIdx = this.groups.findIndex((g) => g.id === draggedGroupId);
+    if (fromIdx === -1) return;
+
+    const [moved] = this.groups.splice(fromIdx, 1);
+    const newTargetIdx = this.groups.findIndex((g) => g.id === targetGroupId);
+    if (newTargetIdx === -1) {
+      this.groups.push(moved);
+    } else {
+      const insertIdx = position === 'after' ? newTargetIdx + 1 : newTargetIdx;
+      this.groups.splice(insertIdx, 0, moved);
+    }
+    this._renderWorkbenchData();
+  }
+
+  async _exportOrganizedJson() {
+    const orderedTabs = this._buildOrderedTabsForImport();
+    const targetTabs = this.selectedUids.size > 0
+      ? orderedTabs.filter((tab) => this.selectedUids.has(tab._uid))
+      : orderedTabs;
+
+    if (targetTabs.length === 0) {
+      this.toast.show(t('exportNoTabsMsg'));
+      return;
+    }
+
+    const usedGroupIds = new Set(targetTabs.filter((tab) => !tab.pinned && tab.groupId).map((tab) => tab.groupId));
+    const exportedGroups = this.groups
+      .filter((g) => usedGroupIds.has(g.id))
+      .map((g) => ({
+        id: g.id,
+        title: g.title || '',
+        color: g.color || DEFAULT_GROUP_COLOR,
+        collapsed: Boolean(g.collapsed)
+      }));
+
+    const exportedTabs = targetTabs.map((tab) => ({
+      title: tab.title || tab.url,
+      url: tab.url,
+      pinned: Boolean(tab.pinned),
+      groupId: (!tab.pinned && tab.groupId && usedGroupIds.has(tab.groupId)) ? tab.groupId : null,
+      favIconUrl: tab.favIconUrl || '',
+      cookieStoreId: tab.cookieStoreId || null,
+      containerName: tab.containerName || null
+    }));
+
+    const payload = {
+      version: EXPORT_FORMAT_VERSION,
+      exportedAt: new Date().toISOString(),
+      groups: exportedGroups,
+      tabs: exportedTabs
+    };
+
+    const result = await downloadExportFile(payload, generateExportFilename(), { saveAs: true });
+    if (result?.canceled) return;
+    if (result?.ok) {
+      this.toast.show(t('exportSuccessMsg', {
+        tabs: exportedTabs.length,
+        groups: exportedGroups.length
+      }));
+    } else {
+      this.toast.show(t('exportFailedMsg'));
+    }
   }
 
   _attachTabDragEvents(el, tab) {
@@ -697,6 +772,7 @@ class ImportPageApp {
     if (this.clearFilesBtn) this.clearFilesBtn.hidden = !hasFiles;
     if (this.viewModeSwitch) this.viewModeSwitch.hidden = !hasFiles;
     if (this.newGroupBtn) this.newGroupBtn.hidden = !hasFiles;
+    if (this.exportOrganizedBtn) this.exportOrganizedBtn.hidden = !hasFiles;
 
     if (!hasFiles) return;
 
@@ -936,6 +1012,58 @@ class ImportPageApp {
 
     const header = document.createElement('div');
     header.className = `section-header${isCollapsed ? ' is-collapsed' : ''}`;
+
+    if (groupObj) {
+      const groupHandle = document.createElement('span');
+      groupHandle.className = 'group-drag-handle';
+      groupHandle.textContent = '⋮⋮';
+      groupHandle.title = t('importDragGroupTooltip');
+      header.appendChild(groupHandle);
+
+      header.draggable = true;
+      header.addEventListener('dragstart', (e) => {
+        if (this.editingGroupId === groupObj.id) {
+          e.preventDefault();
+          return;
+        }
+        this.draggedGroupId = groupObj.id;
+        card.classList.add('is-group-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', `group:${groupObj.id}`);
+        }
+      });
+      header.addEventListener('dragend', () => {
+        this.draggedGroupId = null;
+        this._clearAllDragIndicators();
+      });
+
+      card.addEventListener('dragover', (e) => {
+        if (!this.draggedGroupId || this.draggedGroupId === groupObj.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const rect = card.getBoundingClientRect();
+        const isAfter = e.clientY > rect.top + rect.height / 2;
+        card.classList.toggle('group-drop-before', !isAfter);
+        card.classList.toggle('group-drop-after', isAfter);
+      });
+      card.addEventListener('dragleave', (e) => {
+        if (!card.contains(e.relatedTarget)) {
+          card.classList.remove('group-drop-before', 'group-drop-after');
+        }
+      });
+      card.addEventListener('drop', (e) => {
+        if (!this.draggedGroupId || this.draggedGroupId === groupObj.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const position = card.classList.contains('group-drop-after') ? 'after' : 'before';
+        const draggedId = this.draggedGroupId;
+        this.draggedGroupId = null;
+        this._clearAllDragIndicators();
+        this._reorderGroup(draggedId, groupObj.id, position);
+      });
+    }
 
     const chevronBtn = document.createElement('button');
     chevronBtn.type = 'button';

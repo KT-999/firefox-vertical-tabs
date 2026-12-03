@@ -139,6 +139,28 @@ export default {
   importEmptySectionDropHint: 'Empty — drag tabs here to add them',
   importDragHandleTooltip: 'Drag to reorder or move to another group',
   importMoveToGroupTooltip: 'Move to another group',
+  importExportJsonBtn: '💾 Save as JSON',
+  importDragGroupTooltip: 'Drag to reorder group',
+
+  // v1.2.0: Skip unchanged backup, auto-discard, status filter, context menu actions
+  backupSkipUnchangedLabel: 'Skip scheduled backup if nothing changed',
+  autoDiscardSectionTitle: 'Memory Saver: Auto-Sleep Idle Tabs',
+  autoDiscardEnableLabel: 'Automatically sleep inactive background tabs',
+  autoDiscardIdleLabel: 'Sleep after idle time',
+  autoDiscard15m: '15 minutes',
+  autoDiscard30m: '30 minutes',
+  autoDiscard1h: '1 hour',
+  autoDiscard2h: '2 hours',
+  autoDiscard4h: '4 hours',
+  autoDiscardHint: 'Automatically excludes the active tab, pinned tabs, and tabs playing audio.',
+  filterAll: 'All',
+  filterAudible: '🔊 Audible',
+  filterDiscarded: '🌙 Sleeping',
+  copyTabUrl: 'Copy Tab URL',
+  copiedTabUrlMsg: 'Tab URL copied to clipboard',
+  closeTabsBelow: 'Close Tabs Below',
+  copyGroupUrls: 'Copy All URLs in Group',
+  copiedGroupUrlsMsg: 'Copied {count} group URL(s) to clipboard',
 
   // Tab controls
   muteTab: 'Mute tab',

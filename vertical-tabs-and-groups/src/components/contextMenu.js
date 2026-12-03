@@ -129,6 +129,18 @@ export class ContextMenuComponent {
         label: t('reloadTab'),
         action: () => TabService.reloadTab(tab.id)
       },
+      {
+        label: t('copyTabUrl'),
+        action: async () => {
+          if (!tab.url) return;
+          try {
+            await navigator.clipboard.writeText(tab.url);
+            if (onToast) onToast(t('copiedTabUrlMsg'));
+          } catch (err) {
+            console.warn('Copy tab URL failed:', err);
+          }
+        }
+      },
       { divider: true }
     ];
 
@@ -176,6 +188,17 @@ export class ContextMenuComponent {
       {
         label: t('closeThisTab'),
         action: () => TabService.closeTab(tab.id)
+      },
+      {
+        label: t('closeTabsBelow'),
+        action: async () => {
+          const belowIds = store.allTabs
+            .filter(t => !t.pinned && typeof t.index === 'number' && typeof tab.index === 'number' && t.index > tab.index)
+            .map(t => t.id);
+          if (belowIds.length > 0) {
+            await TabService.closeTabs(belowIds);
+          }
+        }
       },
       {
         label: t('closeOtherTabs'),
@@ -227,6 +250,19 @@ export class ContextMenuComponent {
           const count = await TabService.discardTabs(groupedTabIds);
           if (onToast) onToast(t('discardSuccessMsg', { count }));
           store.refresh();
+        }
+      },
+      {
+        label: t('copyGroupUrls'),
+        action: async () => {
+          const urls = groupTabs.map(t => t.url).filter(Boolean);
+          if (urls.length === 0) return;
+          try {
+            await navigator.clipboard.writeText(urls.join('\n'));
+            if (onToast) onToast(t('copiedGroupUrlsMsg', { count: urls.length }));
+          } catch (err) {
+            console.warn('Copy group URLs failed:', err);
+          }
         }
       },
       {
