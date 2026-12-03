@@ -82,6 +82,70 @@ export class TabService {
   }
 
   /**
+   * 建立休眠狀態的新分頁 (Discarded Tab)
+   * Firefox 規定 discarded: true 時必須 active: false，並可指定 title 以避免載入頁面。
+   */
+  static async createDiscardedTab({ url, title, pinned = false, windowId = null, cookieStoreId = null }) {
+    if (!extApi?.tabs?.create || !url) return null;
+
+    const baseProps = {
+      url,
+      active: false,
+      discarded: true
+    };
+
+    if (title) baseProps.title = title;
+    if (windowId !== null && windowId !== undefined) baseProps.windowId = windowId;
+    if (cookieStoreId) baseProps.cookieStoreId = cookieStoreId;
+
+    const createProps = pinned ? { ...baseProps, pinned: true } : baseProps;
+
+    try {
+      return await extApi.tabs.create(createProps);
+    } catch (e) {
+      // 若指定容器不存在導致失敗，移除 cookieStoreId 後重試
+      if (createProps.cookieStoreId) {
+        const withoutContainer = { ...createProps };
+        delete withoutContainer.cookieStoreId;
+        try {
+          return await extApi.tabs.create(withoutContainer);
+        } catch (_) {
+          // 繼續嘗試 pinned fallback
+        }
+      }
+
+      // 部分 Firefox 版本不允許在 tabs.create 同時指定 pinned: true 與 discarded: true
+      if (pinned) {
+        try {
+          const unpinnedDiscarded = { ...baseProps };
+          delete unpinnedDiscarded.cookieStoreId;
+          const tab = await extApi.tabs.create(unpinnedDiscarded);
+          if (tab && tab.id !== undefined) {
+            await extApi.tabs.update(tab.id, { pinned: true });
+          }
+          return tab;
+        } catch (err2) {
+          try {
+            const fallbackProps = { url, active: false, pinned: true };
+            if (windowId !== null && windowId !== undefined) fallbackProps.windowId = windowId;
+            const tab = await extApi.tabs.create(fallbackProps);
+            if (tab && tab.id !== undefined) {
+              await this.discardTab(tab.id);
+            }
+            return tab;
+          } catch (err3) {
+            console.warn('TabService createDiscardedTab pinned fallback error:', url, err3);
+            return null;
+          }
+        }
+      }
+
+      console.warn('TabService createDiscardedTab error:', url, e);
+      return null;
+    }
+  }
+
+  /**
    * 移動分頁順序
    */
   static async moveTab(tabId, index) {

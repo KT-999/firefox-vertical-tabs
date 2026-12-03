@@ -124,6 +124,50 @@
     </div>
   </div>
 
+  <!-- 匯入分頁檔案選擇器 (隱藏) -->
+  <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+
+  <!-- 匯入分頁選擇彈窗 (Native Dialog) -->
+  <dialog id="importModal" class="import-dialog" closedby="any" aria-labelledby="importModalTitle">
+    <div class="import-dialog-card">
+      <div class="modal-header">
+        <div class="import-header-left">
+          <h1 class="modal-title" id="importModalTitle" data-i18n="importModalTitle">匯入分頁</h1>
+          <span class="import-sleep-badge" data-i18n="importSleepingBadge">🌙 休眠狀態匯入</span>
+        </div>
+        <button type="button" id="closeImportModalBtn" class="close-icon-btn" aria-label="關閉">&times;</button>
+      </div>
+
+      <div class="import-meta-bar">
+        <span id="importFileName" class="import-file-name"></span>
+        <button type="button" id="importChangeFileBtn" class="import-link-btn" data-i18n="importChooseAnotherFile">重新選擇檔案</button>
+      </div>
+
+      <div class="import-controls-bar">
+        <input type="search" id="importFilterInput" class="import-filter-input" data-i18n-placeholder="importFilterPlaceholder" placeholder="篩選要匯入的分頁或群組..." autocomplete="off">
+        <div class="import-bulk-actions">
+          <button type="button" id="importSelectAllBtn" class="import-mini-btn" data-i18n="importSelectAll">全選</button>
+          <button type="button" id="importDeselectAllBtn" class="import-mini-btn" data-i18n="importDeselectAll">取消全選</button>
+        </div>
+      </div>
+
+      <div class="import-list-body">
+        <div id="importItemsList"></div>
+        <div id="importEmptyFilter" class="import-empty-state">
+          <span data-i18n="importNoFilterMatch">找不到相符的匯入項目</span>
+        </div>
+      </div>
+
+      <div class="modal-footer import-footer">
+        <span id="importSelectedSummary" class="import-selected-summary"></span>
+        <div class="import-footer-actions">
+          <button type="button" id="cancelImportModalBtn" class="btn btn-secondary" data-i18n="cancel">取消</button>
+          <button type="button" id="confirmImportModalBtn" class="btn btn-primary" autofocus></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- 模組化 ES Module 主入口 -->
   <script type="module" src="src/main.js"></script>
 </body>

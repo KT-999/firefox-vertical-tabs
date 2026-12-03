@@ -10,7 +10,9 @@ import { TabGroupComponent } from './components/tabGroup.js';
 import { TabItemComponent } from './components/tabItem.js';
 import { ContextMenuComponent } from './components/contextMenu.js';
 import { GroupModalComponent } from './components/groupModal.js';
+import { ImportModalComponent } from './components/importModal.js';
 import { ToastComponent } from './components/toast.js';
+import { buildExportPayload, downloadExportFile, parseImportJson } from './services/sessionService.js';
 import { TAB_GROUP_ID_NONE } from './config/constants.js';
 import { applyDomTranslations, t } from './i18n/index.js';
 
@@ -21,6 +23,7 @@ class VerticalTabsApp {
     this.tabsListEl = document.getElementById('tabsList');
     this.tabsScrollArea = document.getElementById('tabsScrollArea');
     this.emptySearchResultsEl = document.getElementById('emptySearchResults');
+    this.importFileInput = document.getElementById('importFileInput');
 
     this.init();
   }
@@ -40,11 +43,24 @@ class VerticalTabsApp {
       onSaved: () => this.store.refresh()
     });
 
+    this.importModal = new ImportModalComponent({
+      dialogId: 'importModal',
+      onImported: () => this.store.refresh(),
+      onRequestChooseFile: () => this.triggerImportFilePicker(),
+      onToast: (msg) => this.toast.show(msg)
+    });
+
+    if (this.importFileInput) {
+      this.importFileInput.addEventListener('change', (e) => this.handleImportFileSelected(e));
+    }
+
     // 4. 初始化頂部工具列元件 (含復原關閉分頁、關閉重複、工具選單)
     this.toolbar = new ToolbarComponent({
       store: this.store,
       onSearchChange: (query) => this.store.setSearchQuery(query),
-      onToast: (msg) => this.toast.show(msg)
+      onToast: (msg) => this.toast.show(msg),
+      onExportTabs: () => this.exportCurrentTabs(),
+      onImportTabs: () => this.triggerImportFilePicker()
     });
 
     // 5. 初始化頂部群組導覽列 (顯示當前群組與一鍵新增)
@@ -78,6 +94,56 @@ class VerticalTabsApp {
 
     // 9. 載入初始資料
     await this.store.init();
+  }
+
+  /**
+   * 匯出當前分頁與分頁群組狀態為 JSON 檔案
+   */
+  exportCurrentTabs() {
+    const payload = buildExportPayload(this.store);
+    if (payload.tabs.length === 0) {
+      this.toast.show(t('exportNoTabsMsg'));
+      return;
+    }
+
+    downloadExportFile(payload);
+    this.toast.show(t('exportSuccessMsg', {
+      tabs: payload.tabs.length,
+      groups: payload.groups.length
+    }));
+  }
+
+  /**
+   * 觸發選擇匯入 JSON 檔案
+   */
+  triggerImportFilePicker() {
+    if (!this.importFileInput) return;
+    this.importFileInput.value = '';
+    this.importFileInput.click();
+  }
+
+  /**
+   * 處理使用者選擇的匯入檔案並開啟選擇介面
+   */
+  async handleImportFileSelected(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsedData = parseImportJson(text);
+      this.importModal.open(parsedData, file.name, this.store);
+    } catch (err) {
+      if (err?.message === 'NO_VALID_TABS') {
+        this.toast.show(t('importNoValidTabsMsg'));
+      } else {
+        this.toast.show(t('importInvalidFileMsg'));
+      }
+    } finally {
+      if (event.target) {
+        event.target.value = '';
+      }
+    }
   }
 
   /**

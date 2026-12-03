@@ -56,10 +56,12 @@ export function findDuplicateTabs(tabs) {
 }
 
 export class ToolbarComponent {
-  constructor({ store, onSearchChange, onToast }) {
+  constructor({ store, onSearchChange, onToast, onExportTabs, onImportTabs }) {
     this.store = store;
     this.onSearchChange = onSearchChange;
     this.onToast = onToast;
+    this.onExportTabs = onExportTabs;
+    this.onImportTabs = onImportTabs;
 
     this.totalTabCountEl = document.getElementById('totalTabCount');
     this.searchToggleBtn = document.getElementById('searchToggleBtn');
@@ -208,6 +210,21 @@ export class ToolbarComponent {
         icon: this.store.autoCollapseInactive ? '☑️' : '◻️',
         label: t('autoCollapseInactive'),
         action: () => this.store.toggleAutoCollapseInactive()
+      },
+      { divider: true },
+      {
+        icon: '📤',
+        label: t('exportTabsMenu'),
+        action: () => {
+          if (this.onExportTabs) this.onExportTabs();
+        }
+      },
+      {
+        icon: '📥',
+        label: t('importTabsMenu'),
+        action: () => {
+          if (this.onImportTabs) this.onImportTabs();
+        }
       }
     ];
 
