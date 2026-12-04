@@ -110,6 +110,23 @@ export function buildExportPayload(store) {
 }
 
 /**
+ * 將單一分頁群組及其內部分頁整理為匯出 JSON 結構
+ */
+export function buildGroupExportPayload(group, groupTabs, store = null) {
+  const groupsMap = new Map();
+  if (group && group.id !== undefined) {
+    groupsMap.set(group.id, group);
+  }
+  const payload = buildWindowExportPayload(groupTabs || [], {
+    tabGroupsMap: groupsMap,
+    containerMap: store?.containerMap || null,
+    collapsedGroups: store?.collapsedGroups || null
+  });
+  payload.scope = 'single-group';
+  return payload;
+}
+
+/**
  * 產生本地日期資料夾名稱 (YYYY-MM-DD)
  */
 export function formatDateFolder(date = new Date()) {
@@ -145,6 +162,28 @@ export function sanitizeBackupFolder(folderInput) {
  */
 export function generateExportFilename(date = new Date()) {
   return `vertical-tabs-backup-${formatDateFolder(date)}-${formatTimeStamp(date)}.json`;
+}
+
+/**
+ * 清理單一檔名片段，移除作業系統不允許的字元
+ */
+export function sanitizeFilenameSegment(text, fallback = 'group') {
+  if (typeof text !== 'string') return fallback;
+  const cleaned = text
+    .trim()
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '')
+    .slice(0, 48);
+  return cleaned || fallback;
+}
+
+/**
+ * 產生單一群組備份檔案名稱
+ */
+export function generateGroupBackupFilename(groupTitle, date = new Date()) {
+  const safeName = sanitizeFilenameSegment(groupTitle, 'group');
+  return `group-${safeName}-${formatDateFolder(date)}-${formatTimeStamp(date)}.json`;
 }
 
 /**

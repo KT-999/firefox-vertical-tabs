@@ -144,6 +144,18 @@ export default {
 
   // v1.2.0 新功能：無變動跳過、自動休眠、狀態篩選與右鍵增強
   backupSkipUnchangedLabel: '分頁與群組無變動時自動跳過備份',
+  backupBrowseBtn: '選擇...',
+  backupBrowsingBtn: '選擇中...',
+  backupBrowseTooltip: '開啟系統視窗選擇備份資料夾（需位於瀏覽器下載目錄內）',
+  backupPickedFolderMsg: '已選擇備份資料夾：Downloads/{folder}',
+  backupPickedRootNotice: '已選取下載根目錄，為避免檔案散落，將使用子資料夾「{folder}」',
+  backupOutsideDownloadsWarning: 'Firefox 安全限制僅允許自動備份至下載目錄（{root}）內的子資料夾，請改選該目錄內的資料夾。',
+  backupPickFolderFailedMsg: '無法取得選擇的資料夾路徑，請改用手動輸入',
+  backupMaxPerDayLabel: '單日最大備份數',
+  backupMaxDaysLabel: '最大備份天數',
+  backupRetentionHint: '設為 0 表示不限制；超過上限時會自動刪除最舊的備份並新增最新備份。',
+  backupGroupToFile: '單獨備份此群組至檔案...',
+  backupGroupSuccessMsg: '已備份群組「{title}」（{count} 個分頁）至檔案',
   autoDiscardSectionTitle: '省記憶體：自動休眠閒置分頁',
   autoDiscardEnableLabel: '自動休眠長時間未使用的背景分頁',
   autoDiscardIdleLabel: '閒置多久後休眠',

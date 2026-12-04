@@ -192,7 +192,11 @@
           </label>
           <div class="backup-field-group">
             <label for="backupFolderInput" class="form-label" data-i18n="backupFolderLabel">備份資料夾名稱（位於瀏覽器下載目錄內）</label>
-            <input type="text" id="backupFolderInput" class="form-input" data-i18n-placeholder="backupFolderPlaceholder" placeholder="vertical-tabs-backups" autocomplete="off">
+            <div class="backup-folder-input-row">
+              <input type="text" id="backupFolderInput" class="form-input" data-i18n-placeholder="backupFolderPlaceholder" placeholder="vertical-tabs-backups" autocomplete="off">
+              <button type="button" id="pickBackupFolderBtn" class="backup-browse-btn" data-i18n="backupBrowseBtn" data-i18n-title="backupBrowseTooltip" title="開啟系統視窗選擇備份資料夾">選擇...</button>
+            </div>
+            <div id="backupFolderNotice" class="backup-folder-notice" hidden></div>
           </div>
           <div class="backup-field-group">
             <span class="form-label" data-i18n="backupPathPreviewLabel">備份儲存結構預覽（自動依日期建立子資料夾）</span>
@@ -230,6 +234,17 @@
             <input type="checkbox" id="backupIncludePrivateCheckbox">
             <span data-i18n="backupIncludePrivateLabel">同時備份隱私瀏覽視窗</span>
           </label>
+          <div class="backup-retention-grid">
+            <div class="backup-field-group">
+              <label for="backupMaxPerDayInput" class="form-label" data-i18n="backupMaxPerDayLabel">單日最大備份數</label>
+              <input type="number" id="backupMaxPerDayInput" class="form-input" min="0" max="999" step="1" value="0" inputmode="numeric">
+            </div>
+            <div class="backup-field-group">
+              <label for="backupMaxDaysInput" class="form-label" data-i18n="backupMaxDaysLabel">最大備份天數</label>
+              <input type="number" id="backupMaxDaysInput" class="form-input" min="0" max="3650" step="1" value="0" inputmode="numeric">
+            </div>
+          </div>
+          <p class="backup-hint" data-i18n="backupRetentionHint">設為 0 表示不限制；超過上限時會自動刪除最舊的備份並新增最新備份。</p>
         </div>
 
         <div class="backup-divider"></div>

@@ -144,6 +144,18 @@ export default {
 
   // v1.2.0 新功能：无变动跳过、自动休眠、状态筛选与右键增强
   backupSkipUnchangedLabel: '标签页与群组无变动时自动跳过备份',
+  backupBrowseBtn: '选择...',
+  backupBrowsingBtn: '选择中...',
+  backupBrowseTooltip: '打开系统窗口选择备份文件夹（需位于浏览器下载目录内）',
+  backupPickedFolderMsg: '已选择备份文件夹：Downloads/{folder}',
+  backupPickedRootNotice: '已选取下载根目录，为避免文件散落，将使用子文件夹「{folder}」',
+  backupOutsideDownloadsWarning: 'Firefox 安全限制仅允许自动备份至下载目录（{root}）内的子文件夹，请改选该目录内的文件夹。',
+  backupPickFolderFailedMsg: '无法获取所选文件夹路径，请改用手动输入',
+  backupMaxPerDayLabel: '单日最大备份数',
+  backupMaxDaysLabel: '最大备份天数',
+  backupRetentionHint: '设为 0 表示不限制；超过上限时会自动删除最旧的备份并新增最新备份。',
+  backupGroupToFile: '单独备份此群组至文件...',
+  backupGroupSuccessMsg: '已备份群组「{title}」（{count} 个标签页）至文件',
   autoDiscardSectionTitle: '省内存：自动休眠闲置标签页',
   autoDiscardEnableLabel: '自动休眠长时间未使用的后台标签页',
   autoDiscardIdleLabel: '闲置多久后休眠',

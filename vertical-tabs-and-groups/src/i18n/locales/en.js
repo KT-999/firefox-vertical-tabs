@@ -144,6 +144,18 @@ export default {
 
   // v1.2.0: Skip unchanged backup, auto-discard, status filter, context menu actions
   backupSkipUnchangedLabel: 'Skip scheduled backup if nothing changed',
+  backupBrowseBtn: 'Browse...',
+  backupBrowsingBtn: 'Picking...',
+  backupBrowseTooltip: 'Open system dialog to choose a backup folder inside your Downloads directory',
+  backupPickedFolderMsg: 'Selected backup folder: Downloads/{folder}',
+  backupPickedRootNotice: 'Downloads root selected; using subfolder "{folder}" to keep files organized.',
+  backupOutsideDownloadsWarning: 'Firefox security rules only allow automatic backups inside your Downloads folder ({root}). Please choose a subfolder inside it.',
+  backupPickFolderFailedMsg: 'Could not read the selected folder path. Please enter it manually.',
+  backupMaxPerDayLabel: 'Max Backups / Day',
+  backupMaxDaysLabel: 'Max Backup Days',
+  backupRetentionHint: 'Set to 0 for unlimited. When exceeded, the oldest backups are automatically deleted as new ones are saved.',
+  backupGroupToFile: 'Backup This Group to File...',
+  backupGroupSuccessMsg: 'Backed up group "{title}" ({count} tab(s)) to file',
   autoDiscardSectionTitle: 'Memory Saver: Auto-Sleep Idle Tabs',
   autoDiscardEnableLabel: 'Automatically sleep inactive background tabs',
   autoDiscardIdleLabel: 'Sleep after idle time',

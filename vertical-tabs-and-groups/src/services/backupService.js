@@ -5,9 +5,11 @@
 import {
   DEFAULT_BACKUP_FOLDER,
   buildWindowExportPayload,
+  buildGroupExportPayload,
   buildBackupRelativePath,
   formatDateFolder,
   generateWindowBackupFilename,
+  generateGroupBackupFilename,
   sanitizeBackupFolder,
   downloadExportFile
 } from './sessionService.js';
@@ -16,6 +18,7 @@ const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'un
 
 export const BACKUP_SETTINGS_KEY = 'vertical_tabs_backup_settings';
 export const BACKUP_STATUS_KEY = 'vertical_tabs_backup_status';
+export const BACKUP_HISTORY_KEY = 'vertical_tabs_backup_history';
 export const BACKUP_ALARM_NAME = 'vertical-tabs-auto-backup';
 
 export const ALLOWED_INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
@@ -26,8 +29,16 @@ export const DEFAULT_BACKUP_SETTINGS = {
   backupFolder: DEFAULT_BACKUP_FOLDER,
   askPathOnManualExport: true,
   includePrivateWindows: false,
-  skipIfUnchanged: true
+  skipIfUnchanged: true,
+  maxBackupsPerDay: 0,
+  maxBackupDays: 0
 };
+
+function normalizeLimit(value, max) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(max, Math.floor(num));
+}
 
 /**
  * 規範化備份設定，確保數值與路徑有效
@@ -48,7 +59,9 @@ export function normalizeBackupSettings(raw = {}) {
     includePrivateWindows: Boolean(raw.includePrivateWindows),
     skipIfUnchanged: raw.skipIfUnchanged !== undefined
       ? Boolean(raw.skipIfUnchanged)
-      : DEFAULT_BACKUP_SETTINGS.skipIfUnchanged
+      : DEFAULT_BACKUP_SETTINGS.skipIfUnchanged,
+    maxBackupsPerDay: normalizeLimit(raw.maxBackupsPerDay, 999),
+    maxBackupDays: normalizeLimit(raw.maxBackupDays, 3650)
   };
 }
 
@@ -96,6 +109,158 @@ export async function saveBackupSettings(partialSettings) {
 
   await syncBackupAlarm(next);
   return next;
+}
+
+/**
+ * 讀取備份歷史索引（供單日上限與保留天數自動清理使用）
+ */
+export async function getBackupHistory() {
+  if (!extApi?.storage?.local) return [];
+  try {
+    const res = await extApi.storage.local.get(BACKUP_HISTORY_KEY);
+    return Array.isArray(res?.[BACKUP_HISTORY_KEY]) ? res[BACKUP_HISTORY_KEY] : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+/**
+ * 儲存備份歷史索引
+ */
+export async function saveBackupHistory(history) {
+  if (!extApi?.storage?.local) return;
+  try {
+    await extApi.storage.local.set({ [BACKUP_HISTORY_KEY]: Array.isArray(history) ? history : [] });
+  } catch (e) {
+    console.warn('backupService: 儲存備份歷史失敗', e);
+  }
+}
+
+/**
+ * 依「最大備份天數」與「單日最大備份數」計算應保留與應刪除的最舊備份清單
+ */
+export function computeRetentionPlan(history = [], { maxBackupsPerDay = 0, maxBackupDays = 0 } = {}) {
+  const maxDays = normalizeLimit(maxBackupDays, 3650);
+  const maxPerDay = normalizeLimit(maxBackupsPerDay, 999);
+
+  // 依建立時間由舊到新排序
+  const sorted = [...(history || [])].sort((a, b) => {
+    const ta = String(a?.createdAt || '');
+    const tb = String(b?.createdAt || '');
+    return ta.localeCompare(tb);
+  });
+
+  const deleteIds = new Set();
+
+  // 1. 最大備份天數限制：超過時從最舊的日期開始整日刪除
+  if (maxDays > 0) {
+    const distinctDates = Array.from(
+      new Set(sorted.map((item) => item?.dateFolder).filter(Boolean))
+    ).sort();
+
+    if (distinctDates.length > maxDays) {
+      const expiredDates = new Set(distinctDates.slice(0, distinctDates.length - maxDays));
+      for (const item of sorted) {
+        if (expiredDates.has(item?.dateFolder)) {
+          deleteIds.add(item.id);
+        }
+      }
+    }
+  }
+
+  // 2. 單日最大備份數限制：每日超過上限時從當日最舊的備份開始刪除
+  if (maxPerDay > 0) {
+    const byDate = new Map();
+    for (const item of sorted) {
+      if (deleteIds.has(item.id)) continue;
+      const key = item?.dateFolder || '';
+      if (!byDate.has(key)) byDate.set(key, []);
+      byDate.get(key).push(item);
+    }
+
+    for (const entries of byDate.values()) {
+      if (entries.length > maxPerDay) {
+        const excessCount = entries.length - maxPerDay;
+        for (let i = 0; i < excessCount; i++) {
+          deleteIds.add(entries[i].id);
+        }
+      }
+    }
+  }
+
+  const kept = [];
+  const toDelete = [];
+  for (const item of sorted) {
+    if (deleteIds.has(item.id)) {
+      toDelete.push(item);
+    } else {
+      kept.push(item);
+    }
+  }
+
+  return { kept, toDelete };
+}
+
+/**
+ * 實際刪除超出上限的最舊備份檔案與下載紀錄，並更新備份歷史索引
+ */
+export async function pruneBackupHistory(history, { maxBackupsPerDay = 0, maxBackupDays = 0 } = {}) {
+  const { kept, toDelete } = computeRetentionPlan(history, { maxBackupsPerDay, maxBackupDays });
+
+  let deletedFiles = 0;
+  for (const entry of toDelete) {
+    for (const file of entry?.files || []) {
+      if (file?.downloadId !== undefined && file?.downloadId !== null) {
+        await cleanupProbeDownload(file.downloadId, null);
+        deletedFiles++;
+      }
+    }
+  }
+
+  await saveBackupHistory(kept);
+  return {
+    deletedRuns: toDelete.length,
+    deletedFiles,
+    keptCount: kept.length
+  };
+}
+
+/**
+ * 單獨備份指定分頁群組為 JSON 檔案
+ */
+export async function backupSingleGroup(group, groupTabs, store = null) {
+  const payload = buildGroupExportPayload(group, groupTabs, store);
+  if (payload.tabs.length === 0) {
+    return { ok: true, empty: true, canceled: false, tabsCount: 0 };
+  }
+
+  const settings = await getBackupSettings();
+  const now = new Date();
+  const baseFilename = generateGroupBackupFilename(group?.title || '', now);
+  const targetFilename = settings.askPathOnManualExport
+    ? baseFilename
+    : buildBackupRelativePath({
+        baseFolder: settings.backupFolder,
+        filename: baseFilename,
+        date: now,
+        includeDateFolder: true
+      });
+
+  const result = await downloadExportFile(payload, targetFilename, {
+    saveAs: settings.askPathOnManualExport
+  });
+
+  if (result?.canceled) {
+    return { ok: false, empty: false, canceled: true, tabsCount: payload.tabs.length };
+  }
+
+  return {
+    ok: Boolean(result?.ok),
+    empty: false,
+    canceled: false,
+    tabsCount: payload.tabs.length,
+    filename: targetFilename
+  };
 }
 
 /**
@@ -259,6 +424,9 @@ export async function runMultiWindowBackup({
       }
     }
 
+    const retentionEnabled = cfg.maxBackupsPerDay > 0 || cfg.maxBackupDays > 0;
+    const savedFileRecords = [];
+
     for (let i = 0; i < totalWindows; i++) {
       const { win, payload } = preparedWindows[i];
       const windowIndex = i + 1;
@@ -282,14 +450,36 @@ export async function runMultiWindowBackup({
 
       const result = await downloadExportFile(payload, relativePath, {
         saveAs: false,
-        eraseFromHistory: true
+        eraseFromHistory: !retentionEnabled
       });
       if (result.ok) {
         exportedWindows++;
         exportedTabs += payload.tabs.length;
         exportedGroups += payload.groups.length;
         savedFiles.push(relativePath);
+        savedFileRecords.push({
+          downloadId: result.downloadId ?? null,
+          filename: relativePath
+        });
       }
+    }
+
+    let prunedRuns = 0;
+    if (savedFileRecords.length > 0) {
+      const history = await getBackupHistory();
+      history.push({
+        id: `${now.toISOString()}-${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: now.toISOString(),
+        dateFolder,
+        folder: safeBaseFolder,
+        trigger,
+        files: savedFileRecords
+      });
+      const pruneResult = await pruneBackupHistory(history, {
+        maxBackupsPerDay: cfg.maxBackupsPerDay,
+        maxBackupDays: cfg.maxBackupDays
+      });
+      prunedRuns = pruneResult.deletedRuns;
     }
 
     const status = {
@@ -311,7 +501,8 @@ export async function runMultiWindowBackup({
       tabsCount: exportedTabs,
       groupsCount: exportedGroups,
       folderPath,
-      files: savedFiles
+      files: savedFiles,
+      prunedRuns
     };
   } catch (err) {
     console.error('backupService: 多視窗備份失敗', err);
@@ -333,4 +524,246 @@ export async function runMultiWindowBackup({
       error: err?.message || 'BACKUP_ERROR'
     };
   }
+}
+
+/**
+ * 標準化作業系統路徑（統一轉為正斜線並去除尾端斜線）
+ */
+function normalizeFsPath(fsPath) {
+  if (typeof fsPath !== 'string') return '';
+  const unified = fsPath.trim().replace(/\\/g, '/');
+  if (unified === '/') return '/';
+  return unified.replace(/\/+$/, '');
+}
+
+/**
+ * 取得檔案所屬的父資料夾路徑
+ */
+function getParentDir(filePath) {
+  const normalized = normalizeFsPath(filePath);
+  const idx = normalized.lastIndexOf('/');
+  if (idx <= 0) return normalized;
+  return normalized.slice(0, idx);
+}
+
+/**
+ * 計算使用者透過系統視窗選取的檔案路徑，相對於瀏覽器預設下載根目錄的子資料夾路徑
+ */
+export function extractRelativeSubfolder(pickedFilePath, downloadsRootPath) {
+  const pickedDir = getParentDir(pickedFilePath);
+  const rootDir = normalizeFsPath(downloadsRootPath);
+
+  if (!pickedDir || !rootDir) {
+    return {
+      insideDownloads: false,
+      isRoot: false,
+      relativeFolder: null,
+      pickedDir,
+      rootDir
+    };
+  }
+
+  // 先做精確比對，再做不分大小寫比對（相容 Windows / macOS APFS）
+  if (pickedDir === rootDir || pickedDir.toLowerCase() === rootDir.toLowerCase()) {
+    return {
+      insideDownloads: true,
+      isRoot: true,
+      relativeFolder: '',
+      pickedDir,
+      rootDir
+    };
+  }
+
+  const rootPrefix = `${rootDir}/`;
+  const matchesExact = pickedDir.startsWith(rootPrefix);
+  const matchesCaseInsensitive = !matchesExact && pickedDir.toLowerCase().startsWith(rootPrefix.toLowerCase());
+
+  if (matchesExact || matchesCaseInsensitive) {
+    const rawRel = pickedDir.slice(rootPrefix.length);
+    return {
+      insideDownloads: true,
+      isRoot: false,
+      relativeFolder: sanitizeBackupFolder(rawRel),
+      pickedDir,
+      rootDir
+    };
+  }
+
+  return {
+    insideDownloads: false,
+    isRoot: false,
+    relativeFolder: null,
+    pickedDir,
+    rootDir
+  };
+}
+
+/**
+ * 等待指定下載 ID 完成或中斷，並回傳 DownloadItem
+ */
+function waitForDownloadCompletion(downloadId, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let listener = null;
+    let timer = null;
+
+    const finish = (item) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (listener && extApi?.downloads?.onChanged) {
+        try {
+          extApi.downloads.onChanged.removeListener(listener);
+        } catch (_) {
+          // ignore
+        }
+      }
+      resolve(item);
+    };
+
+    const queryAndCheck = async () => {
+      try {
+        const items = await extApi.downloads.search({ id: downloadId });
+        const item = items?.[0];
+        if (item && (item.state === 'complete' || item.state === 'interrupted')) {
+          finish(item);
+        }
+      } catch (_) {
+        finish(null);
+      }
+    };
+
+    if (extApi?.downloads?.onChanged) {
+      listener = (delta) => {
+        if (delta.id !== downloadId) return;
+        if (delta.state && (delta.state.current === 'complete' || delta.state.current === 'interrupted')) {
+          queryAndCheck();
+        }
+      };
+      extApi.downloads.onChanged.addListener(listener);
+    }
+
+    // 防止極小檔案在註冊監聽前已完成
+    queryAndCheck();
+
+    timer = setTimeout(() => finish(null), timeoutMs);
+  });
+}
+
+/**
+ * 徹底清理路徑探測用的暫存下載（依 Firefox 規範：必須先 removeFile 再 erase）
+ */
+async function cleanupProbeDownload(downloadId, blobUrl) {
+  if (blobUrl) {
+    try {
+      URL.revokeObjectURL(blobUrl);
+    } catch (_) {
+      // ignore
+    }
+  }
+  if (downloadId === undefined || downloadId === null) return;
+
+  if (extApi?.downloads?.removeFile) {
+    try {
+      await extApi.downloads.removeFile(downloadId);
+    } catch (_) {
+      // 檔案若未建立或已被移除可安全略過
+    }
+  }
+  if (extApi?.downloads?.erase) {
+    try {
+      await extApi.downloads.erase({ id: downloadId });
+    } catch (_) {
+      // ignore
+    }
+  }
+}
+
+/**
+ * 開啟系統選擇路徑視窗，讓使用者挑選自動備份資料夾（需位於瀏覽器下載目錄內）
+ */
+export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
+  if (!extApi?.downloads?.download || !extApi?.downloads?.search) {
+    return { ok: false, canceled: false, error: 'NO_DOWNLOADS_API' };
+  }
+
+  const safeCurrent = sanitizeBackupFolder(currentFolder || DEFAULT_BACKUP_FOLDER);
+  const markerBlob = new Blob(
+    ['Vertical Tabs backup folder location check (safe to delete)'],
+    { type: 'text/plain;charset=utf-8' }
+  );
+  const markerUrl = URL.createObjectURL(markerBlob);
+  let pickerId = null;
+
+  try {
+    pickerId = await extApi.downloads.download({
+      url: markerUrl,
+      filename: `${safeCurrent}/backup-folder-check.txt`,
+      saveAs: true,
+      conflictAction: 'overwrite'
+    });
+  } catch (err) {
+    URL.revokeObjectURL(markerUrl);
+    const msg = String(err?.message || err || '').toLowerCase();
+    if (msg.includes('cancel')) {
+      return { ok: false, canceled: true };
+    }
+    console.warn('backupService: 開啟路徑選擇視窗失敗', err);
+    return { ok: false, canceled: false, error: err?.message || 'PICKER_FAILED' };
+  }
+
+  const pickedItem = await waitForDownloadCompletion(pickerId);
+  await cleanupProbeDownload(pickerId, markerUrl);
+
+  if (!pickedItem || pickedItem.state !== 'complete' || !pickedItem.filename) {
+    const isCanceled = pickedItem?.error === 'USER_CANCELED';
+    return { ok: false, canceled: Boolean(isCanceled), error: isCanceled ? null : 'PICKER_INCOMPLETE' };
+  }
+
+  // 取得 Firefox 目前實際的預設下載根目錄路徑
+  const probeBlob = new Blob(['ok'], { type: 'text/plain;charset=utf-8' });
+  const probeUrl = URL.createObjectURL(probeBlob);
+  let probeId = null;
+  let downloadsRoot = '';
+
+  try {
+    probeId = await extApi.downloads.download({
+      url: probeUrl,
+      filename: `.vtab-root-probe-${Date.now()}.tmp`,
+      saveAs: false,
+      conflictAction: 'overwrite'
+    });
+    const probeItem = await waitForDownloadCompletion(probeId);
+    if (probeItem?.filename) {
+      downloadsRoot = getParentDir(probeItem.filename);
+    }
+  } catch (err) {
+    console.warn('backupService: 探測下載根目錄失敗', err);
+  } finally {
+    await cleanupProbeDownload(probeId, probeUrl);
+  }
+
+  if (!downloadsRoot) {
+    return { ok: false, canceled: false, error: 'ROOT_DETECT_FAILED' };
+  }
+
+  const comparison = extractRelativeSubfolder(pickedItem.filename, downloadsRoot);
+  if (comparison.insideDownloads) {
+    return {
+      ok: true,
+      canceled: false,
+      isRoot: comparison.isRoot,
+      folder: comparison.isRoot ? DEFAULT_BACKUP_FOLDER : comparison.relativeFolder,
+      pickedDir: comparison.pickedDir,
+      downloadsRoot: comparison.rootDir
+    };
+  }
+
+  return {
+    ok: false,
+    canceled: false,
+    outsideDownloads: true,
+    pickedDir: comparison.pickedDir,
+    downloadsRoot: comparison.rootDir
+  };
 }

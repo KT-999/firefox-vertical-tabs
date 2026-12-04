@@ -5,7 +5,8 @@ import {
   getBackupSettings,
   saveBackupSettings,
   getBackupStatus,
-  runMultiWindowBackup
+  runMultiWindowBackup,
+  pickBackupFolder
 } from '../services/backupService.js';
 import {
   getAutoDiscardSettings,
@@ -30,16 +31,21 @@ export class BackupModalComponent {
 
     this.askPathCheckbox = document.getElementById('backupAskPathCheckbox');
     this.folderInput = document.getElementById('backupFolderInput');
+    this.pickFolderBtn = document.getElementById('pickBackupFolderBtn');
+    this.folderNoticeEl = document.getElementById('backupFolderNotice');
     this.pathPreviewEl = document.getElementById('backupPathPreview');
     this.enabledCheckbox = document.getElementById('backupEnabledCheckbox');
     this.intervalSelect = document.getElementById('backupIntervalSelect');
     this.skipUnchangedCheckbox = document.getElementById('backupSkipUnchangedCheckbox');
     this.includePrivateCheckbox = document.getElementById('backupIncludePrivateCheckbox');
+    this.maxPerDayInput = document.getElementById('backupMaxPerDayInput');
+    this.maxDaysInput = document.getElementById('backupMaxDaysInput');
     this.autoDiscardEnabledCheckbox = document.getElementById('autoDiscardEnabledCheckbox');
     this.autoDiscardMinutesSelect = document.getElementById('autoDiscardMinutesSelect');
     this.statusTextEl = document.getElementById('backupStatusText');
 
     this.isRunningBackup = false;
+    this.isPickingFolder = false;
     this._bindEvents();
   }
 
@@ -49,7 +55,11 @@ export class BackupModalComponent {
     this.closeBtn?.addEventListener('click', () => this.close());
     this.cancelBtn?.addEventListener('click', () => this.close());
 
-    this.folderInput?.addEventListener('input', () => this._updatePathPreview());
+    this.folderInput?.addEventListener('input', () => {
+      this._clearFolderNotice();
+      this._updatePathPreview();
+    });
+    this.pickFolderBtn?.addEventListener('click', () => this._handlePickFolder());
     this.enabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
     this.autoDiscardEnabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
 
@@ -58,7 +68,7 @@ export class BackupModalComponent {
 
     // 點擊背景區域關閉 (Native <dialog> backdrop)
     this.dialog.addEventListener('click', (e) => {
-      if (e.target === this.dialog && !this.isRunningBackup) {
+      if (e.target === this.dialog && !this.isRunningBackup && !this.isPickingFolder) {
         this.close();
       }
     });
@@ -79,9 +89,12 @@ export class BackupModalComponent {
     if (this.intervalSelect) this.intervalSelect.value = String(settings.intervalMinutes);
     if (this.skipUnchangedCheckbox) this.skipUnchangedCheckbox.checked = Boolean(settings.skipIfUnchanged);
     if (this.includePrivateCheckbox) this.includePrivateCheckbox.checked = Boolean(settings.includePrivateWindows);
+    if (this.maxPerDayInput) this.maxPerDayInput.value = String(settings.maxBackupsPerDay ?? 0);
+    if (this.maxDaysInput) this.maxDaysInput.value = String(settings.maxBackupDays ?? 0);
     if (this.autoDiscardEnabledCheckbox) this.autoDiscardEnabledCheckbox.checked = Boolean(autoDiscard.enabled);
     if (this.autoDiscardMinutesSelect) this.autoDiscardMinutesSelect.value = String(autoDiscard.idleMinutes);
 
+    this._clearFolderNotice();
     this._syncIntervalDisabled();
     this._updatePathPreview();
     this._renderStatus(status);
@@ -104,7 +117,9 @@ export class BackupModalComponent {
       enabled: Boolean(this.enabledCheckbox?.checked),
       intervalMinutes: Number(this.intervalSelect?.value || 60),
       skipIfUnchanged: Boolean(this.skipUnchangedCheckbox?.checked),
-      includePrivateWindows: Boolean(this.includePrivateCheckbox?.checked)
+      includePrivateWindows: Boolean(this.includePrivateCheckbox?.checked),
+      maxBackupsPerDay: Number(this.maxPerDayInput?.value || 0),
+      maxBackupDays: Number(this.maxDaysInput?.value || 0)
     };
   }
 
@@ -166,6 +181,66 @@ export class BackupModalComponent {
       return d.toLocaleString();
     } catch (_) {
       return isoStr;
+    }
+  }
+
+  _clearFolderNotice() {
+    if (!this.folderNoticeEl) return;
+    this.folderNoticeEl.hidden = true;
+    this.folderNoticeEl.textContent = '';
+    this.folderNoticeEl.classList.remove('is-warning');
+  }
+
+  _showFolderNotice(message, { warning = false } = {}) {
+    if (!this.folderNoticeEl) return;
+    this.folderNoticeEl.textContent = message;
+    this.folderNoticeEl.classList.toggle('is-warning', Boolean(warning));
+    this.folderNoticeEl.hidden = false;
+  }
+
+  async _handlePickFolder() {
+    if (this.isPickingFolder || this.isRunningBackup) return;
+    this.isPickingFolder = true;
+    this._clearFolderNotice();
+
+    const origText = this.pickFolderBtn?.textContent;
+    if (this.pickFolderBtn) {
+      this.pickFolderBtn.disabled = true;
+      this.pickFolderBtn.textContent = t('backupBrowsingBtn');
+    }
+
+    try {
+      const result = await pickBackupFolder(this.folderInput?.value || '');
+      if (result.canceled) return;
+
+      if (result.ok) {
+        if (this.folderInput) {
+          this.folderInput.value = result.folder;
+        }
+        this._updatePathPreview();
+
+        if (result.isRoot) {
+          const msg = t('backupPickedRootNotice', { folder: result.folder });
+          this._showFolderNotice(msg, { warning: false });
+          if (this.onToast) this.onToast(msg);
+        } else if (this.onToast) {
+          this.onToast(t('backupPickedFolderMsg', { folder: result.folder }));
+        }
+      } else if (result.outsideDownloads) {
+        const msg = t('backupOutsideDownloadsWarning', { root: result.downloadsRoot });
+        this._showFolderNotice(msg, { warning: true });
+        if (this.onToast) this.onToast(msg);
+      } else {
+        const msg = t('backupPickFolderFailedMsg');
+        this._showFolderNotice(msg, { warning: true });
+        if (this.onToast) this.onToast(msg);
+      }
+    } finally {
+      this.isPickingFolder = false;
+      if (this.pickFolderBtn) {
+        this.pickFolderBtn.disabled = false;
+        this.pickFolderBtn.textContent = origText || t('backupBrowseBtn');
+      }
     }
   }
 

@@ -2,6 +2,7 @@
  * 自訂右鍵選單元件 (ContextMenu)
  */
 import { TabService } from '../services/tabService.js';
+import { backupSingleGroup } from '../services/backupService.js';
 import { TAB_GROUP_ID_NONE } from '../config/constants.js';
 import { t } from '../i18n/index.js';
 
@@ -262,6 +263,21 @@ export class ContextMenuComponent {
             if (onToast) onToast(t('copiedGroupUrlsMsg', { count: urls.length }));
           } catch (err) {
             console.warn('Copy group URLs failed:', err);
+          }
+        }
+      },
+      {
+        label: t('backupGroupToFile'),
+        action: async () => {
+          const title = group.title || t('defaultGroupTitle');
+          const result = await backupSingleGroup(group, groupTabs, store);
+          if (result.canceled || !onToast) return;
+          if (result.empty) {
+            onToast(t('exportNoTabsMsg'));
+          } else if (result.ok) {
+            onToast(t('backupGroupSuccessMsg', { title, count: result.tabsCount }));
+          } else {
+            onToast(t('backupFailedMsg'));
           }
         }
       },
