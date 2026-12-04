@@ -2,7 +2,7 @@
  * English localization strings (en) - Default fallback
  */
 export default {
-  title: 'Vertical Tabs & Tab Groups',
+  title: 'Vertical Tabs Pro',
   tabs: 'Tabs',
   newTab: 'New Tab',
   defaultTabTitle: 'New Tab',
@@ -156,6 +156,10 @@ export default {
   backupRetentionHint: 'Set to 0 for unlimited. When exceeded, the oldest backups are automatically deleted as new ones are saved.',
   backupGroupToFile: 'Backup This Group to File...',
   backupGroupSuccessMsg: 'Backed up group "{title}" ({count} tab(s)) to file',
+  languageSectionTitle: 'Interface Language',
+  languageLabel: 'Language',
+  languageAuto: 'Follow Browser Language',
+  languageChangedMsg: 'Interface language updated',
   autoDiscardSectionTitle: 'Memory Saver: Auto-Sleep Idle Tabs',
   autoDiscardEnableLabel: 'Automatically sleep inactive background tabs',
   autoDiscardIdleLabel: 'Sleep after idle time',

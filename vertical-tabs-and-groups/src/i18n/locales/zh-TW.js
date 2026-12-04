@@ -2,7 +2,7 @@
  * 繁體中文語系檔 (zh-TW)
  */
 export default {
-  title: '垂直分頁與分頁群組',
+  title: '垂直分頁工作站',
   tabs: '分頁',
   newTab: '新增分頁',
   defaultTabTitle: '新分頁',
@@ -156,6 +156,10 @@ export default {
   backupRetentionHint: '設為 0 表示不限制；超過上限時會自動刪除最舊的備份並新增最新備份。',
   backupGroupToFile: '單獨備份此群組至檔案...',
   backupGroupSuccessMsg: '已備份群組「{title}」（{count} 個分頁）至檔案',
+  languageSectionTitle: '介面語言',
+  languageLabel: '顯示語言',
+  languageAuto: '跟隨瀏覽器語言',
+  languageChangedMsg: '已切換介面語言',
   autoDiscardSectionTitle: '省記憶體：自動休眠閒置分頁',
   autoDiscardEnableLabel: '自動休眠長時間未使用的背景分頁',
   autoDiscardIdleLabel: '閒置多久後休眠',

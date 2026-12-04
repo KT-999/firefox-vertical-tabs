@@ -1,10 +1,10 @@
 {
   "extensionName": {
-    "message": "Vertical Tabs & Tab Groups",
+    "message": "Vertical Tabs Pro",
     "description": "Add-on English name"
   },
   "extensionDescription": {
-    "message": "Vertical tabs sidebar for Firefox. Natively integrates Firefox Tab Groups, sleeping tabs, duplicate cleaner, container badges, and smart sorting.",
+    "message": "Vertical tabs and session manager for Firefox. Integrates native Tab Groups, auto-sleeping tabs, scheduled multi-window & group backups, full-page import workbench, and multi-language UI.",
     "description": "Add-on English description"
   }
 }

@@ -2,7 +2,12 @@
  * 頂部工具列與搜尋列元件
  */
 import { TabService } from '../services/tabService.js';
-import { t } from '../i18n/index.js';
+import {
+  t,
+  LOCALE_OPTIONS,
+  getLocalePreference,
+  setLocalePreference
+} from '../i18n/index.js';
 
 /**
  * 找出開啟分頁中的重複項目 (保留固定分頁或當前分頁)
@@ -297,6 +302,42 @@ export class ToolbarComponent {
         this.toolsMenu.appendChild(itemEl);
       }
     });
+
+    // 語系快速切換列
+    const langDivider = document.createElement('div');
+    langDivider.className = 'menu-divider';
+    this.toolsMenu.appendChild(langDivider);
+
+    const langRow = document.createElement('div');
+    langRow.className = 'tools-language-row';
+    langRow.addEventListener('click', (e) => e.stopPropagation());
+
+    const langLabel = document.createElement('span');
+    langLabel.className = 'tools-language-label';
+    langLabel.textContent = `🌍 ${t('languageLabel')}`;
+
+    const langSelect = document.createElement('select');
+    langSelect.className = 'tools-language-select';
+    langSelect.setAttribute('aria-label', t('languageLabel'));
+
+    const currentPref = getLocalePreference();
+    for (const opt of LOCALE_OPTIONS) {
+      const optionEl = document.createElement('option');
+      optionEl.value = opt.value;
+      optionEl.textContent = opt.labelKey ? t(opt.labelKey) : opt.label;
+      if (opt.value === currentPref) optionEl.selected = true;
+      langSelect.appendChild(optionEl);
+    }
+
+    langSelect.addEventListener('change', async (e) => {
+      e.stopPropagation();
+      await setLocalePreference(e.target.value);
+      this.toolsMenu.style.display = 'none';
+      if (this.onToast) this.onToast(t('languageChangedMsg'));
+    });
+
+    langRow.append(langLabel, langSelect);
+    this.toolsMenu.appendChild(langRow);
 
     this.toolsMenu.style.display = 'block';
   }

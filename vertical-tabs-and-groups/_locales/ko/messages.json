@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "세로 탭 Pro",
+    "description": "Add-on Korean name"
+  },
+  "extensionDescription": {
+    "message": "Firefox용 세로 탭 및 세션 관리 확장 기능. 기본 탭 그룹, 자동 절전, 다중 창 예약 백업, 단일 그룹 백업, 전체 페이지 가져오기 워크벤치 및 다국어 전환을 지원합니다.",
+    "description": "Add-on Korean description"
+  }
+}

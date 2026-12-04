@@ -2,7 +2,7 @@
  * 简体中文语系档 (zh-CN)
  */
 export default {
-  title: '垂直标签页与标签页群组',
+  title: '垂直标签页工作站',
   tabs: '标签页',
   newTab: '新建标签页',
   defaultTabTitle: '新标签页',
@@ -156,6 +156,10 @@ export default {
   backupRetentionHint: '设为 0 表示不限制；超过上限时会自动删除最旧的备份并新增最新备份。',
   backupGroupToFile: '单独备份此群组至文件...',
   backupGroupSuccessMsg: '已备份群组「{title}」（{count} 个标签页）至文件',
+  languageSectionTitle: '界面语言',
+  languageLabel: '显示语言',
+  languageAuto: '跟随浏览器语言',
+  languageChangedMsg: '已切换界面语言',
   autoDiscardSectionTitle: '省内存：自动休眠闲置标签页',
   autoDiscardEnableLabel: '自动休眠长时间未使用的后台标签页',
   autoDiscardIdleLabel: '闲置多久后休眠',

@@ -22,7 +22,7 @@ import {
 } from './services/sessionService.js';
 import { getBackupSettings, runMultiWindowBackup } from './services/backupService.js';
 import { TAB_GROUP_ID_NONE } from './config/constants.js';
-import { applyDomTranslations, t } from './i18n/index.js';
+import { applyDomTranslations, initI18n, onLocaleChange, t } from './i18n/index.js';
 
 class VerticalTabsApp {
   constructor() {
@@ -37,9 +37,16 @@ class VerticalTabsApp {
   }
 
   async init() {
-    // 1. 自動依 Firefox 介面語系翻譯 DOM 靜態文字
+    // 1. 載入使用者語系偏好並自動翻譯 DOM 靜態文字
+    await initI18n();
     applyDomTranslations();
     this.renderVersionBadge();
+
+    // 監聽語系即時切換（同步重繪靜態與動態元件）
+    onLocaleChange(() => {
+      applyDomTranslations();
+      this.render();
+    });
 
     // 2. 初始化輕量級提示條 (Toast)
     this.toast = new ToastComponent('toastContainer');

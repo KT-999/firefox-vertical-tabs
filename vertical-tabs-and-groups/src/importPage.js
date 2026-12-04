@@ -14,7 +14,7 @@ import {
 } from './services/sessionService.js';
 import { ToastComponent } from './components/toast.js';
 import { createSvgIcon } from './utils/dom.js';
-import { applyDomTranslations, t } from './i18n/index.js';
+import { applyDomTranslations, initI18n, onLocaleChange, t } from './i18n/index.js';
 
 const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
@@ -109,8 +109,15 @@ class ImportPageApp {
   }
 
   async init() {
+    await initI18n();
     applyDomTranslations();
     document.title = t('importPageTitle');
+
+    onLocaleChange(() => {
+      applyDomTranslations();
+      document.title = t('importPageTitle');
+      this._renderAll();
+    });
 
     const version = extApi?.runtime?.getManifest?.()?.version;
     const versionBadge = document.getElementById('importVersionBadge');

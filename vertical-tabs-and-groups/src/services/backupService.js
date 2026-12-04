@@ -217,11 +217,16 @@ export async function pruneBackupHistory(history, { maxBackupsPerDay = 0, maxBac
     }
   }
 
-  await saveBackupHistory(kept);
+  // 若未啟用保留上限，仍僅保留最近 500 筆索引以避免 storage.local 長期膨脹（不刪除實際檔案）
+  const storedHistory = (maxBackupsPerDay <= 0 && maxBackupDays <= 0 && kept.length > 500)
+    ? kept.slice(kept.length - 500)
+    : kept;
+
+  await saveBackupHistory(storedHistory);
   return {
     deletedRuns: toDelete.length,
     deletedFiles,
-    keptCount: kept.length
+    keptCount: storedHistory.length
   };
 }
 

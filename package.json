@@ -1,7 +1,7 @@
 {
-  "name": "vertical-tabs-and-groups",
-  "version": "1.0.0",
-  "description": "Mozilla Firefox 側邊欄垂直分頁與原生分頁群組整合管理附加元件",
+  "name": "vertical-tabs-pro",
+  "version": "1.2.1",
+  "description": "Vertical Tabs Pro — Mozilla Firefox 側邊欄垂直分頁與工作階段管理附加元件",
   "main": "vertical-tabs-and-groups/src/main.js",
   "scripts": {
     "pack": "python pack.py",

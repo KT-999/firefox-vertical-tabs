@@ -1,0 +1,10 @@
+{
+  "extensionName": {
+    "message": "垂直タブ Pro",
+    "description": "Add-on Japanese name"
+  },
+  "extensionDescription": {
+    "message": "Firefox 向けの垂直タブ＆セッション管理拡張機能。ネイティブのタブグループ、自動スリープ、マルチウィンドウ定期バックアップ、グループ単体バックアップ、インポートワークベンチ、多言語切替に対応。",
+    "description": "Add-on Japanese description"
+  }
+}

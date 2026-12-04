@@ -17,7 +17,12 @@ import {
   formatTimeStamp,
   sanitizeBackupFolder
 } from '../services/sessionService.js';
-import { t } from '../i18n/index.js';
+import {
+  t,
+  getLocalePreference,
+  setLocalePreference,
+  onLocaleChange
+} from '../i18n/index.js';
 
 export class BackupModalComponent {
   constructor({ dialogId, onToast }) {
@@ -42,6 +47,7 @@ export class BackupModalComponent {
     this.maxDaysInput = document.getElementById('backupMaxDaysInput');
     this.autoDiscardEnabledCheckbox = document.getElementById('autoDiscardEnabledCheckbox');
     this.autoDiscardMinutesSelect = document.getElementById('autoDiscardMinutesSelect');
+    this.languageSelect = document.getElementById('uiLanguageSelect');
     this.statusTextEl = document.getElementById('backupStatusText');
 
     this.isRunningBackup = false;
@@ -62,6 +68,12 @@ export class BackupModalComponent {
     this.pickFolderBtn?.addEventListener('click', () => this._handlePickFolder());
     this.enabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
     this.autoDiscardEnabledCheckbox?.addEventListener('change', () => this._syncIntervalDisabled());
+    this.languageSelect?.addEventListener('change', async (e) => {
+      await setLocalePreference(e.target.value);
+      const status = await getBackupStatus();
+      this._renderStatus(status);
+      if (this.onToast) this.onToast(t('languageChangedMsg'));
+    });
 
     this.saveBtn?.addEventListener('click', () => this._handleSave());
     this.backupNowBtn?.addEventListener('click', () => this._handleBackupNow());
@@ -70,6 +82,24 @@ export class BackupModalComponent {
     this.dialog.addEventListener('click', (e) => {
       if (e.target === this.dialog && !this.isRunningBackup && !this.isPickingFolder) {
         this.close();
+      }
+    });
+
+    // 執行備份或選擇路徑期間禁止按 Esc 關閉彈窗
+    this.dialog.addEventListener('cancel', (e) => {
+      if (this.isRunningBackup || this.isPickingFolder) {
+        e.preventDefault();
+      }
+    });
+
+    // 若外部（如工具選單）切換語系，即時同步彈窗內的語系下拉與狀態文字
+    onLocaleChange(async () => {
+      if (this.languageSelect) {
+        this.languageSelect.value = getLocalePreference();
+      }
+      if (this.dialog?.open) {
+        const status = await getBackupStatus();
+        this._renderStatus(status);
       }
     });
   }
@@ -93,6 +123,7 @@ export class BackupModalComponent {
     if (this.maxDaysInput) this.maxDaysInput.value = String(settings.maxBackupDays ?? 0);
     if (this.autoDiscardEnabledCheckbox) this.autoDiscardEnabledCheckbox.checked = Boolean(autoDiscard.enabled);
     if (this.autoDiscardMinutesSelect) this.autoDiscardMinutesSelect.value = String(autoDiscard.idleMinutes);
+    if (this.languageSelect) this.languageSelect.value = getLocalePreference();
 
     this._clearFolderNotice();
     this._syncIntervalDisabled();
@@ -203,7 +234,6 @@ export class BackupModalComponent {
     this.isPickingFolder = true;
     this._clearFolderNotice();
 
-    const origText = this.pickFolderBtn?.textContent;
     if (this.pickFolderBtn) {
       this.pickFolderBtn.disabled = true;
       this.pickFolderBtn.textContent = t('backupBrowsingBtn');
@@ -239,13 +269,13 @@ export class BackupModalComponent {
       this.isPickingFolder = false;
       if (this.pickFolderBtn) {
         this.pickFolderBtn.disabled = false;
-        this.pickFolderBtn.textContent = origText || t('backupBrowseBtn');
+        this.pickFolderBtn.textContent = t('backupBrowseBtn');
       }
     }
   }
 
   async _handleSave() {
-    if (this.isRunningBackup) return;
+    if (this.isRunningBackup || this.isPickingFolder) return;
 
     const formValues = this._collectFormValues();
     const autoDiscardValues = this._collectAutoDiscardValues();
@@ -266,10 +296,9 @@ export class BackupModalComponent {
   }
 
   async _handleBackupNow() {
-    if (this.isRunningBackup) return;
+    if (this.isRunningBackup || this.isPickingFolder) return;
     this.isRunningBackup = true;
 
-    const origText = this.backupNowBtn?.textContent;
     if (this.backupNowBtn) {
       this.backupNowBtn.disabled = true;
       this.backupNowBtn.textContent = t('backingUpBtn');
@@ -303,7 +332,7 @@ export class BackupModalComponent {
       this.isRunningBackup = false;
       if (this.backupNowBtn) {
         this.backupNowBtn.disabled = false;
-        this.backupNowBtn.textContent = origText || t('backupNowBtn');
+        this.backupNowBtn.textContent = t('backupNowBtn');
       }
       if (this.saveBtn) this.saveBtn.disabled = false;
     }

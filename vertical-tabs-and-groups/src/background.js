@@ -16,10 +16,12 @@ import {
   syncAutoDiscardAlarm,
   runAutoDiscardSweep
 } from './services/autoDiscardService.js';
+import { initI18n } from './i18n/index.js';
 
 const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
 async function initBackgroundSchedules() {
+  await initI18n();
   const [backupSettings, autoDiscardSettings] = await Promise.all([
     getBackupSettings(),
     getAutoDiscardSettings()
