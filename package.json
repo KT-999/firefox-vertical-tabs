@@ -1,6 +1,6 @@
 {
   "name": "vertical-tabs-pro",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Vertical Tabs Pro — Mozilla Firefox 側邊欄垂直分頁與工作階段管理附加元件",
   "main": "vertical-tabs-and-groups/src/main.js",
   "scripts": {

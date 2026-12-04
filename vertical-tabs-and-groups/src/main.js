@@ -83,7 +83,8 @@ class VerticalTabsApp {
       onExportTabs: () => this.exportCurrentTabs(),
       onBackupAllWindows: () => this.backupAllWindows(),
       onOpenBackupSettings: () => this.backupModal.open(),
-      onImportTabs: () => this.openImportEditorTab()
+      onImportTabs: () => this.openImportEditorTab(),
+      onOpenOrganizer: () => this.openOrganizerTab()
     });
 
     // 5. 初始化頂部群組導覽列 (顯示當前群組與一鍵新增)
@@ -190,6 +191,42 @@ class VerticalTabsApp {
       }));
     } else {
       this.toast.show(t('backupFailedMsg'));
+    }
+  }
+
+  /**
+   * 在目前活躍分頁右側開啟全頁「分頁整理工作台」(若已開啟則切換過去)
+   */
+  async openOrganizerTab() {
+    const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+    if (!extApi?.tabs?.create || !extApi?.runtime?.getURL) return;
+
+    try {
+      const [activeTab] = await extApi.tabs.query({ active: true, currentWindow: true });
+      const windowId = activeTab?.windowId ?? this.store.currentWindowId ?? null;
+      const baseUrl = extApi.runtime.getURL('organize.html');
+      const url = windowId !== null ? `${baseUrl}?windowId=${encodeURIComponent(windowId)}` : baseUrl;
+
+      // 若目前視窗已經有開啟分頁整理工作台，直接聚焦即可
+      const existingTabs = await extApi.tabs.query({ currentWindow: true });
+      const existingOrganizer = existingTabs.find((tab) => tab.url && tab.url.startsWith(baseUrl));
+      if (existingOrganizer) {
+        await extApi.tabs.update(existingOrganizer.id, { active: true });
+        return;
+      }
+
+      const createOptions = {
+        url,
+        active: true
+      };
+      if (windowId !== null) createOptions.windowId = windowId;
+      if (activeTab && typeof activeTab.index === 'number') {
+        createOptions.index = activeTab.index + 1;
+      }
+
+      await extApi.tabs.create(createOptions);
+    } catch (err) {
+      console.warn('VerticalTabsApp: 開啟分頁整理工作台失敗', err);
     }
   }
 

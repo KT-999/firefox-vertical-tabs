@@ -61,7 +61,7 @@ export function findDuplicateTabs(tabs) {
 }
 
 export class ToolbarComponent {
-  constructor({ store, onSearchChange, onToast, onExportTabs, onImportTabs, onBackupAllWindows, onOpenBackupSettings }) {
+  constructor({ store, onSearchChange, onToast, onExportTabs, onImportTabs, onBackupAllWindows, onOpenBackupSettings, onOpenOrganizer }) {
     this.store = store;
     this.onSearchChange = onSearchChange;
     this.onToast = onToast;
@@ -69,12 +69,14 @@ export class ToolbarComponent {
     this.onImportTabs = onImportTabs;
     this.onBackupAllWindows = onBackupAllWindows;
     this.onOpenBackupSettings = onOpenBackupSettings;
+    this.onOpenOrganizer = onOpenOrganizer;
 
     this.totalTabCountEl = document.getElementById('totalTabCount');
     this.searchToggleBtn = document.getElementById('searchToggleBtn');
     this.toggleAllGroupsBtn = document.getElementById('toggleAllGroupsBtn');
     this.closeDuplicatesBtn = document.getElementById('closeDuplicatesBtn');
     this.undoCloseBtn = document.getElementById('undoCloseBtn');
+    this.organizeTabsBtn = document.getElementById('organizeTabsBtn');
     this.toolsBtn = document.getElementById('toolsBtn');
     this.toolsMenu = document.getElementById('toolsMenu');
     this.newTabTopBtn = document.getElementById('newTabTopBtn');
@@ -134,6 +136,13 @@ export class ToolbarComponent {
         } else {
           if (this.onToast) this.onToast(t('noTabToRestoreMsg'));
         }
+      });
+    }
+
+    // 介面化整理分頁工作台按鈕
+    if (this.organizeTabsBtn) {
+      this.organizeTabsBtn.addEventListener('click', () => {
+        if (this.onOpenOrganizer) this.onOpenOrganizer();
       });
     }
 
@@ -203,6 +212,14 @@ export class ToolbarComponent {
     this.toolsMenu.replaceChildren();
 
     const items = [
+      {
+        icon: '🗂️',
+        label: t('organizeTabsMenu'),
+        action: () => {
+          if (this.onOpenOrganizer) this.onOpenOrganizer();
+        }
+      },
+      { divider: true },
       {
         icon: '🌐',
         label: t('sortByDomain'),

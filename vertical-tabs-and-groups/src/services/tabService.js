@@ -28,6 +28,36 @@ export class TabService {
   }
 
   /**
+   * 取得所有一般視窗與其分頁列表
+   */
+  static async getAllWindows({ populate = true, includePrivate = false } = {}) {
+    if (!extApi?.windows?.getAll) return [];
+    try {
+      const windows = await extApi.windows.getAll({
+        populate,
+        windowTypes: ['normal']
+      });
+      return includePrivate ? windows : windows.filter((w) => !w.incognito);
+    } catch (e) {
+      console.warn('TabService: 取得所有視窗失敗', e);
+      return [];
+    }
+  }
+
+  /**
+   * 聚焦指定視窗
+   */
+  static async focusWindow(windowId) {
+    if (!extApi?.windows?.update || windowId === null || windowId === undefined) return null;
+    try {
+      return await extApi.windows.update(windowId, { focused: true });
+    } catch (e) {
+      console.warn('TabService: 聚焦視窗失敗', e);
+      return null;
+    }
+  }
+
+  /**
    * 查詢當前視窗的所有分頁
    */
   static async getTabs(currentWindow = true) {
@@ -41,12 +71,13 @@ export class TabService {
   }
 
   /**
-   * 查詢當前視窗的所有分頁群組
+   * 查詢指定視窗或所有視窗的分頁群組
    */
   static async getTabGroups(windowId) {
     if (!this.hasTabGroupsSupport()) return [];
     try {
-      return await extApi.tabGroups.query({ windowId });
+      const query = windowId !== undefined && windowId !== null ? { windowId } : {};
+      return await extApi.tabGroups.query(query);
     } catch (e) {
       console.debug('TabService: tabGroups.query 失敗或無群組', e);
       return [];
@@ -147,10 +178,40 @@ export class TabService {
   }
 
   /**
-   * 移動分頁順序
+   * 移動分頁順序（可選跨視窗移動）
    */
-  static async moveTab(tabId, index) {
-    return extApi?.tabs?.move(tabId, { index });
+  static async moveTab(tabId, index, windowId = null) {
+    const moveProps = { index };
+    if (windowId !== null && windowId !== undefined) {
+      moveProps.windowId = windowId;
+    }
+    return extApi?.tabs?.move(tabId, moveProps);
+  }
+
+  /**
+   * 批次移動多個分頁至指定視窗
+   */
+  static async moveTabsToWindow(tabIds, windowId, index = -1) {
+    if (!extApi?.tabs?.move || !tabIds || tabIds.length === 0) return [];
+    const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
+    return extApi.tabs.move(ids, { windowId, index });
+  }
+
+  /**
+   * 將多個分頁移至新建立的視窗
+   */
+  static async createWindowWithTabs(tabIds, { incognito = false } = {}) {
+    if (!extApi?.windows?.create || !tabIds || tabIds.length === 0) return null;
+    const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
+    const [firstId, ...restIds] = ids;
+    const newWin = await extApi.windows.create({
+      tabId: firstId,
+      focused: true
+    });
+    if (newWin && restIds.length > 0) {
+      await this.moveTabsToWindow(restIds, newWin.id, -1);
+    }
+    return newWin;
   }
 
   /**
@@ -290,15 +351,43 @@ export class TabService {
   }
 
   /**
-   * 將分頁加入群組（若無 groupId 則建立新群組）
+   * 將分頁加入群組（若無 groupId 則建立新群組，可指定 windowId）
    */
-  static async groupTabs(tabIds, groupId = null) {
+  static async groupTabs(tabIds, groupId = null, windowId = null) {
     if (!extApi?.tabs?.group) return null;
     const options = { tabIds: Array.isArray(tabIds) ? tabIds : [tabIds] };
     if (groupId && groupId !== TAB_GROUP_ID_NONE) {
       options.groupId = groupId;
+    } else if (windowId !== null && windowId !== undefined) {
+      options.createProperties = { windowId };
     }
     return extApi.tabs.group(options);
+  }
+
+  /**
+   * 將整個群組移至另一個視窗（若不支援 tabGroups.move 則改為移分頁並重建群組）
+   */
+  static async moveGroupToWindow(groupMeta, tabIds, targetWindowId) {
+    if (!tabIds || tabIds.length === 0 || targetWindowId === null || targetWindowId === undefined) {
+      return null;
+    }
+    if (extApi?.tabGroups?.move && groupMeta?.id !== undefined) {
+      try {
+        await extApi.tabGroups.move(groupMeta.id, { windowId: targetWindowId, index: -1 });
+        return groupMeta.id;
+      } catch (e) {
+        console.debug('TabService: tabGroups.move fallback to move+regroup', e);
+      }
+    }
+    await this.moveTabsToWindow(tabIds, targetWindowId, -1);
+    const newGroupId = await this.groupTabs(tabIds, null, targetWindowId);
+    if (newGroupId !== null && newGroupId !== undefined && groupMeta) {
+      await this.updateGroup(newGroupId, {
+        title: groupMeta.title || '',
+        color: groupMeta.color || 'blue'
+      });
+    }
+    return newGroupId;
   }
 
   /**
@@ -316,6 +405,16 @@ export class TabService {
   static async updateGroup(groupId, updateProps) {
     if (!extApi?.tabGroups || !extApi.tabGroups.update) return;
     return extApi.tabGroups.update(groupId, updateProps);
+  }
+
+  /**
+   * 註冊視窗變更事件監聽器
+   */
+  static subscribeWindowEvents(callback) {
+    if (!extApi?.windows) return;
+    if (extApi.windows.onCreated) extApi.windows.onCreated.addListener(callback);
+    if (extApi.windows.onRemoved) extApi.windows.onRemoved.addListener(callback);
+    if (extApi.windows.onFocusChanged) extApi.windows.onFocusChanged.addListener(callback);
   }
 
   /**

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="organizePageTitle">分頁整理工作台</title>
+  <link rel="icon" type="image/png" href="icons/icon-32.png">
+  <link rel="stylesheet" href="styles/variables.css">
+  <link rel="stylesheet" href="styles/toast.css">
+  <link rel="stylesheet" href="styles/organize-page.css">
+</head>
+<body>
+  <div class="organize-app" id="organizeApp">
+    <!-- 頂部工具列 -->
+    <header class="organize-topbar">
+      <div class="organize-topbar-left">
+        <img src="icons/icon-32.png" alt="" class="organize-brand-icon" width="22" height="22">
+        <h1 class="organize-page-heading" data-i18n="organizePageTitle">分頁整理工作台</h1>
+        <span class="organize-pill" id="organizeVersionBadge" hidden></span>
+      </div>
+
+      <!-- 中央：單視窗 / 多視窗範圍切換 -->
+      <div class="scope-switcher-wrap">
+        <div class="scope-switch" id="scopeSwitch" role="group" data-i18n-aria="organizeScopeLabel" aria-label="整理範圍">
+          <button type="button" class="scope-btn active" data-scope="single" data-i18n="organizeScopeSingle">單視窗</button>
+          <button type="button" class="scope-btn" data-scope="all" data-i18n="organizeScopeAll">多視窗（全部）</button>
+        </div>
+        <select id="singleWindowSelect" class="page-select page-select-sm scope-window-select" data-i18n-aria="organizeSelectWindowLabel" aria-label="選擇要整理的視窗"></select>
+        <label class="private-toggle-label" id="includePrivateWrap" hidden>
+          <input type="checkbox" id="includePrivateCheckbox">
+          <span data-i18n="organizeIncludePrivate">包含隱私視窗</span>
+        </label>
+      </div>
+
+      <div class="organize-topbar-right">
+        <div class="view-mode-switch" id="viewModeSwitch" role="group">
+          <button type="button" class="view-mode-btn active" data-view="list" data-i18n="importViewList">☰ 清單模式</button>
+          <button type="button" class="view-mode-btn" data-view="grid" data-i18n="importViewGrid">⊞ 圖示模式</button>
+        </div>
+        <button type="button" id="refreshBtn" class="page-btn page-btn-secondary" data-i18n="organizeRefreshBtn">↻ 重新整理</button>
+      </div>
+    </header>
+
+    <!-- 主工作區 -->
+    <div class="organize-workbench">
+      <div class="workbench-grid">
+        <!-- 左側：統計、篩選、智慧整理與導覽 -->
+        <aside class="workbench-sidebar">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-value" id="statTotalTabs">0</span>
+              <span class="stat-label" data-i18n="organizeStatTabs">分頁數</span>
+            </div>
+            <div class="stat-card stat-card-accent">
+              <span class="stat-value" id="statSelectedTabs">0</span>
+              <span class="stat-label" data-i18n="importStatSelected">已選取</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="statGroupsCount">0</span>
+              <span class="stat-label" data-i18n="importStatGroups">群組數</span>
+            </div>
+            <div class="stat-card stat-card-warn" id="statDupesCard">
+              <span class="stat-value" id="statDuplicatesCount">0</span>
+              <span class="stat-label" data-i18n="organizeStatDuplicates">重複分頁</span>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <label for="organizeSearchInput" class="sidebar-block-title" data-i18n="importSearchLabel">搜尋與篩選</label>
+            <input type="search" id="organizeSearchInput" class="page-input" data-i18n-placeholder="organizeSearchPlaceholder" placeholder="搜尋分頁標題、網址或網域..." autocomplete="off">
+            <div class="filter-pills" id="categoryFilterPills">
+              <button type="button" class="filter-pill active" data-category="all" data-i18n="importCatAll">全部</button>
+              <button type="button" class="filter-pill" data-category="grouped" data-i18n="importCatGrouped">群組</button>
+              <button type="button" class="filter-pill" data-category="ungrouped" data-i18n="importCatUngrouped">未分組</button>
+              <button type="button" class="filter-pill" data-category="pinned" data-i18n="importCatPinned">固定</button>
+              <button type="button" class="filter-pill" data-category="duplicates" data-i18n="organizeCatDuplicates">重複</button>
+              <button type="button" class="filter-pill" data-category="discarded" data-i18n="filterDiscarded">🌙 休眠中</button>
+              <button type="button" class="filter-pill" data-category="audible" data-i18n="filterAudible">🔊 播放聲音</button>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-block-title" data-i18n="importQuickActionsLabel">快速選取</div>
+            <div class="quick-actions-grid">
+              <button type="button" id="selectAllBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importSelectAll">全選</button>
+              <button type="button" id="deselectAllBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importDeselectAll">取消全選</button>
+              <button type="button" id="invertSelectBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="importInvertSelection">反選</button>
+              <button type="button" id="selectDupesBtn" class="page-btn page-btn-secondary page-btn-sm" data-i18n="organizeSelectDuplicatesBtn">選取重複</button>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-block-title" data-i18n="organizeSmartToolsLabel">一鍵智慧整理</div>
+            <div class="smart-tools-list">
+              <button type="button" id="smartAutoGroupBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeAutoGroupBtn">📁 依網域自動分組</button>
+              <button type="button" id="smartCloseDupesBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeCloseDupesBtn">🧹 清理重複分頁</button>
+              <div class="smart-tools-row">
+                <button type="button" id="smartSortDomainBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeSortDomainBtn">🌐 網域排序</button>
+                <button type="button" id="smartSortTitleBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeSortTitleBtn">🔤 標題排序</button>
+              </div>
+              <button type="button" id="smartDiscardAllBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeDiscardAllBtn">🌙 休眠閒置分頁</button>
+              <button type="button" id="smartMergeWindowsBtn" class="page-btn page-btn-secondary page-btn-sm smart-tool-btn" data-i18n="organizeMergeWindowsBtn" hidden>🪟 合併全部視窗至目前視窗</button>
+            </div>
+            <p class="sidebar-drag-tip" data-i18n="organizeDragTip">💡 可直接拖曳分頁調整順序、移入其他群組，或在多視窗模式下跨視窗搬移。</p>
+          </div>
+
+          <div class="sidebar-block sidebar-nav-block">
+            <div class="sidebar-block-title" id="navBlockTitle" data-i18n="organizeNavLabel">視窗與群組導覽</div>
+            <div class="group-nav-list" id="navList"></div>
+          </div>
+        </aside>
+
+        <!-- 右側：視窗 / 群組 / 分頁視覺化列表 -->
+        <main class="workbench-main">
+          <div class="windows-list" id="windowsList"></div>
+          <div class="page-empty-filter" id="emptyState" hidden>
+            <div class="empty-filter-icon" aria-hidden="true">🔍</div>
+            <span data-i18n="noMatchingTabs">找不到相符的分頁</span>
+          </div>
+        </main>
+      </div>
+
+      <!-- 底部固定批次操作列 -->
+      <footer class="workbench-footer">
+        <div class="footer-left">
+          <span id="selectedSummary" class="footer-summary"></span>
+        </div>
+        <div class="footer-right">
+          <button type="button" id="batchNewGroupBtn" class="page-btn page-btn-secondary page-btn-sm" disabled data-i18n="importGroupSelectedBtn">📁 已選加入新群組</button>
+          <div class="footer-inline-control">
+            <select id="batchGroupTargetSelect" class="page-select page-select-sm" disabled data-i18n-aria="organizeMoveToGroupAria" aria-label="目標群組"></select>
+            <button type="button" id="batchMoveGroupBtn" class="page-btn page-btn-secondary page-btn-sm" disabled data-i18n="importMoveSelectedBtn">移至</button>
+          </div>
+          <div class="footer-inline-control">
+            <select id="batchWindowTargetSelect" class="page-select page-select-sm" disabled data-i18n-aria="organizeMoveToWindowAria" aria-label="目標視窗"></select>
+            <button type="button" id="batchMoveWindowBtn" class="page-btn page-btn-secondary page-btn-sm" disabled data-i18n="organizeMoveWindowBtn">移至視窗</button>
+          </div>
+          <button type="button" id="batchDiscardBtn" class="page-btn page-btn-secondary page-btn-sm" disabled data-i18n="organizeDiscardSelectedBtn">🌙 休眠</button>
+          <button type="button" id="batchCloseBtn" class="page-btn page-btn-danger page-btn-sm" disabled data-i18n="organizeCloseSelectedBtn">✕ 關閉已選</button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 新增 / 編輯群組彈窗 (Native Modal Dialog) -->
+    <dialog id="groupDialog" class="page-dialog" closedby="any" aria-labelledby="groupDialogTitle">
+      <div class="page-dialog-card">
+        <div class="page-dialog-header">
+          <h1 class="page-dialog-title" id="groupDialogTitle" data-i18n="importNewGroupModalTitle">新增分頁群組</h1>
+          <button type="button" id="closeGroupDialogBtn" class="page-dialog-close" data-i18n-aria="closeDialog" aria-label="關閉對話框">&times;</button>
+        </div>
+        <div class="page-dialog-body">
+          <label for="groupNameInput" class="sidebar-block-title" data-i18n="groupNameLabel">群組名稱</label>
+          <input type="text" id="groupNameInput" class="page-input" data-i18n-placeholder="groupNamePlaceholder" placeholder="輸入群組名稱..." autocomplete="off" autofocus>
+
+          <span class="sidebar-block-title" data-i18n="groupColorLabel">群組色彩</span>
+          <div class="dialog-color-grid" id="groupColorGrid"></div>
+        </div>
+        <div class="page-dialog-footer">
+          <button type="button" id="cancelGroupDialogBtn" class="page-btn page-btn-ghost" data-i18n="cancel">取消</button>
+          <button type="button" id="confirmGroupDialogBtn" class="page-btn page-btn-primary" data-i18n="save">儲存</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 危險操作確認彈窗 (Native Modal Dialog) -->
+    <dialog id="confirmDialog" class="page-dialog" closedby="any" aria-labelledby="confirmDialogTitle">
+      <div class="page-dialog-card">
+        <div class="page-dialog-header">
+          <h1 class="page-dialog-title" id="confirmDialogTitle">確認操作</h1>
+          <button type="button" id="closeConfirmDialogBtn" class="page-dialog-close" data-i18n-aria="closeDialog" aria-label="關閉對話框">&times;</button>
+        </div>
+        <div class="page-dialog-body">
+          <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+        </div>
+        <div class="page-dialog-footer">
+          <button type="button" id="cancelConfirmBtn" class="page-btn page-btn-ghost" autofocus data-i18n="cancel">取消</button>
+          <button type="button" id="okConfirmBtn" class="page-btn page-btn-danger" data-i18n="organizeConfirmAction">確認</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
+
+  <!-- 提示訊息條 (Toast) -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="src/organizePage.js"></script>
+</body>
+</html>
