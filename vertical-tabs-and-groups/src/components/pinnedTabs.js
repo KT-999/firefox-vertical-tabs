@@ -5,12 +5,13 @@ import { TabService } from '../services/tabService.js';
 import { t } from '../i18n/index.js';
 
 export class PinnedTabsComponent {
-  constructor({ containerId, gridId, onContextMenu, onDragStart, onDragEnd }) {
+  constructor({ containerId, gridId, onContextMenu, onDragStart, onDragEnd, getDraggedTabId }) {
     this.container = document.getElementById(containerId);
     this.grid = document.getElementById(gridId);
     this.onContextMenu = onContextMenu;
     this.onDragStart = onDragStart;
     this.onDragEnd = onDragEnd;
+    this.getDraggedTabId = getDraggedTabId;
   }
 
   render(pinnedTabs) {
@@ -56,6 +57,30 @@ export class PinnedTabsComponent {
       btn.addEventListener('dragend', () => {
         this.onDragEnd();
         btn.style.opacity = '1';
+      });
+
+      btn.addEventListener('dragover', (e) => {
+        const draggedId = this.getDraggedTabId ? this.getDraggedTabId() : null;
+        if (draggedId === null || draggedId === tab.id) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        btn.classList.add('drag-over');
+      });
+
+      btn.addEventListener('dragleave', () => {
+        btn.classList.remove('drag-over');
+      });
+
+      btn.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        btn.classList.remove('drag-over');
+        const draggedId = this.getDraggedTabId ? this.getDraggedTabId() : null;
+        if (draggedId === null || draggedId === tab.id) return;
+        try {
+          await TabService.moveTab(draggedId, tab.index);
+        } catch (err) {
+          console.debug('PinnedTabsComponent drop error:', err);
+        }
       });
 
       this.grid.appendChild(btn);

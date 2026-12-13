@@ -216,7 +216,7 @@ export function onLocaleChange(listener) {
 export function t(key, params = {}) {
   let text = messages[key] || en[key] || key;
   for (const [k, v] of Object.entries(params)) {
-    text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+    text = text.replaceAll(`{${k}}`, String(v));
   }
   return text;
 }

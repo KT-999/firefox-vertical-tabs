@@ -32,6 +32,7 @@ class VerticalTabsApp {
     this.tabsScrollArea = document.getElementById('tabsScrollArea');
     this.emptySearchResultsEl = document.getElementById('emptySearchResults');
     this.importFileInput = document.getElementById('importFileInput');
+    this.refreshTimer = null;
 
     this.init();
   }
@@ -106,15 +107,22 @@ class VerticalTabsApp {
         });
       },
       onDragStart: (tabId) => this.store.setDraggedTabId(tabId),
-      onDragEnd: () => this.store.setDraggedTabId(null)
+      onDragEnd: () => this.store.setDraggedTabId(null),
+      getDraggedTabId: () => this.store.draggedTabId
     });
 
     // 7. 註冊狀態監聽與繪製回呼
     this.store.subscribe(() => this.render());
 
-    // 8. 註冊瀏覽器即時事件監聽
-    TabService.subscribeTabsEvents(() => this.store.refresh());
-    TabService.subscribeGroupEvents(() => this.store.refresh());
+    // 8. 註冊瀏覽器即時事件監聽（防抖合併短時間內的大量批次分頁異動）
+    const scheduleRefresh = () => {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = setTimeout(() => {
+        this.store.refresh();
+      }, 80);
+    };
+    TabService.subscribeTabsEvents(scheduleRefresh);
+    TabService.subscribeGroupEvents(scheduleRefresh);
 
     // 9. 載入初始資料
     await this.store.init();
@@ -377,7 +385,7 @@ class VerticalTabsApp {
 
           const isCollapsed = hasActiveFilter
             ? false
-            : (this.store.collapsedGroups.has(gId) || groupMeta.collapsed);
+            : this.store.collapsedGroups.has(gId);
 
           const groupTabCount = this.store.allTabs.filter(t => t.groupId === gId).length;
 

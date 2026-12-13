@@ -135,25 +135,27 @@ export class GroupModalComponent {
     const newTitle = this.nameInput.value.trim();
 
     if (this.isCreateMode) {
-      // 1. 新增模式：找尋當前活躍分頁或建立新分頁成群組
-      let targetTab = this.storeRef?.allTabs?.find(t => t.active);
+      // 1. 新增模式：找尋當前活躍的未固定分頁，或任一未固定分頁；若無則建立新分頁成群組
+      let targetTab = this.storeRef?.allTabs?.find(t => t.active && !t.pinned);
       if (!targetTab && this.storeRef?.allTabs?.length > 0) {
-        targetTab = this.storeRef.allTabs[0];
+        targetTab = this.storeRef.allTabs.find(t => !t.pinned);
       }
 
       try {
         let tabIdToGroup = targetTab?.id;
-        if (!tabIdToGroup) {
+        if (tabIdToGroup === undefined || tabIdToGroup === null) {
           const newTab = await TabService.createTab({ active: true });
-          tabIdToGroup = newTab.id;
+          tabIdToGroup = newTab?.id;
         }
 
-        const newGroupId = await TabService.groupTabs([tabIdToGroup]);
-        if (newGroupId && TabService.hasTabGroupsSupport()) {
-          await TabService.updateGroup(newGroupId, {
-            title: newTitle || t('defaultGroupTitle'),
-            color: this.selectedColor
-          });
+        if (tabIdToGroup !== undefined && tabIdToGroup !== null) {
+          const newGroupId = await TabService.groupTabs([tabIdToGroup]);
+          if (newGroupId !== null && newGroupId !== undefined && TabService.hasTabGroupsSupport()) {
+            await TabService.updateGroup(newGroupId, {
+              title: newTitle || t('defaultGroupTitle'),
+              color: this.selectedColor
+            });
+          }
         }
       } catch (err) {
         console.error('GroupModal create group error:', err);

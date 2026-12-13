@@ -198,9 +198,9 @@ export class TabService {
   }
 
   /**
-   * 將多個分頁移至新建立的視窗
+   * 將多個分頁移至新建立的視窗（新視窗會自動繼承首個分頁的隱私模式狀態）
    */
-  static async createWindowWithTabs(tabIds, { incognito = false } = {}) {
+  static async createWindowWithTabs(tabIds) {
     if (!extApi?.windows?.create || !tabIds || tabIds.length === 0) return null;
     const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
     const [firstId, ...restIds] = ids;
@@ -244,13 +244,16 @@ export class TabService {
 
   /**
    * 休眠單一分頁 (釋放記憶體)
+   * @returns {Promise<boolean>} 是否成功執行休眠
    */
   static async discardTab(tabId) {
-    if (!extApi?.tabs?.discard) return;
+    if (!extApi?.tabs?.discard) return false;
     try {
-      return await extApi.tabs.discard(tabId);
+      await extApi.tabs.discard(tabId);
+      return true;
     } catch (e) {
       console.debug('TabService discardTab error:', e);
+      return false;
     }
   }
 
@@ -308,14 +311,18 @@ export class TabService {
         title: groupTitle || t('defaultGroupTitle')
       });
 
-      // 在該資料夾內建立所有分頁的書籤
+      // 在該資料夾內建立所有有效網頁分頁的書籤（單筆失敗不中斷整體流程）
       for (const tab of tabs) {
-        if (tab.url && !tab.url.startsWith('about:')) {
-          await extApi.bookmarks.create({
-            parentId: folder.id,
-            title: tab.title || tab.url,
-            url: tab.url
-          });
+        if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+          try {
+            await extApi.bookmarks.create({
+              parentId: folder.id,
+              title: tab.title || tab.url,
+              url: tab.url
+            });
+          } catch (itemErr) {
+            console.debug('TabService saveGroupToBookmarks skip tab:', tab.url, itemErr);
+          }
         }
       }
       return true;
@@ -356,7 +363,7 @@ export class TabService {
   static async groupTabs(tabIds, groupId = null, windowId = null) {
     if (!extApi?.tabs?.group) return null;
     const options = { tabIds: Array.isArray(tabIds) ? tabIds : [tabIds] };
-    if (groupId && groupId !== TAB_GROUP_ID_NONE) {
+    if (groupId !== null && groupId !== undefined && groupId !== TAB_GROUP_ID_NONE) {
       options.groupId = groupId;
     } else if (windowId !== null && windowId !== undefined) {
       options.createProperties = { windowId };

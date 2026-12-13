@@ -300,6 +300,16 @@ export async function syncBackupAlarm(settings = null) {
   if (!extApi?.alarms) return;
 
   const cfg = settings ? normalizeBackupSettings(settings) : await getBackupSettings();
+
+  // 若現有排程已符合目標設定則直接略過，避免與 storage.onChanged 併發清除/重建造成競態
+  try {
+    const existing = await extApi.alarms.get(BACKUP_ALARM_NAME);
+    if (!cfg.enabled && !existing) return;
+    if (cfg.enabled && existing && existing.periodInMinutes === cfg.intervalMinutes) return;
+  } catch (_) {
+    // ignore
+  }
+
   try {
     await extApi.alarms.clear(BACKUP_ALARM_NAME);
   } catch (e) {

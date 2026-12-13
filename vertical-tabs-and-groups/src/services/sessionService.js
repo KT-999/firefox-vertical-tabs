@@ -23,6 +23,19 @@ export function isValidWebUrl(url) {
 }
 
 /**
+ * 清理並驗證 Favicon URL（僅允許 http / https 或安全的點陣圖 data:image/ URI）
+ */
+export function sanitizeFaviconUrl(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (/^data:image\/(png|jpeg|jpg|gif|webp|x-icon|vnd\.microsoft\.icon);base64,/i.test(trimmed)) {
+    return trimmed;
+  }
+  return isValidWebUrl(trimmed) ? trimmed : '';
+}
+
+/**
  * 將單一視窗的分頁與分頁群組整理為匯出 JSON 結構 (可供側邊欄與背景定時備份共用)
  */
 export function buildWindowExportPayload(tabs, {
@@ -52,11 +65,7 @@ export function buildWindowExportPayload(tabs, {
       ? containerMap.get(tab.cookieStoreId)
       : null;
 
-    const safeFavicon = (
-      tab.favIconUrl &&
-      !tab.favIconUrl.startsWith('chrome://') &&
-      !tab.favIconUrl.startsWith('moz-icon://')
-    ) ? tab.favIconUrl : '';
+    const safeFavicon = sanitizeFaviconUrl(tab.favIconUrl);
 
     exportedTabs.push({
       title: tab.title || tab.url,
@@ -379,7 +388,7 @@ export function parseImportJson(jsonText) {
       url: tab.url.trim(),
       pinned,
       groupId: validGroupId,
-      favIconUrl: typeof tab.favIconUrl === 'string' ? tab.favIconUrl : '',
+      favIconUrl: sanitizeFaviconUrl(tab.favIconUrl),
       cookieStoreId: typeof tab.cookieStoreId === 'string' ? tab.cookieStoreId : null,
       containerName: typeof tab.containerName === 'string' ? tab.containerName : null
     });
@@ -497,7 +506,7 @@ export async function importSelectedTabs({
     if (createdIds.length > 0 && TabService.hasTabGroupsSupport()) {
       const meta = groupMetaById.get(origGroupId);
       try {
-        const newGroupId = await TabService.groupTabs(createdIds);
+        const newGroupId = await TabService.groupTabs(createdIds, null, windowId);
         if (newGroupId !== null && newGroupId !== undefined) {
           await TabService.updateGroup(newGroupId, {
             title: meta?.title || '',

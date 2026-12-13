@@ -58,7 +58,7 @@ export class ContextMenuComponent {
             try {
               const newGroupId = await TabService.groupTabs(selectedIds);
               store.clearSelection();
-              if (newGroupId) {
+              if (newGroupId !== null && newGroupId !== undefined) {
                 onOpenGroupModal(newGroupId);
               }
             } catch (err) {
@@ -111,9 +111,9 @@ export class ContextMenuComponent {
       {
         label: t('discardTab'),
         action: async () => {
-          const res = await TabService.discardTab(tab.id);
+          const ok = await TabService.discardTab(tab.id);
           if (onToast) {
-            if (res !== undefined) {
+            if (ok) {
               onToast(t('discardSuccessMsg', { count: 1 }));
             } else {
               onToast(t('discardFailedMsg'));
@@ -161,7 +161,7 @@ export class ContextMenuComponent {
         action: async () => {
           try {
             const newGroupId = await TabService.groupTabs(tab.id);
-            if (newGroupId) {
+            if (newGroupId !== null && newGroupId !== undefined) {
               onOpenGroupModal(newGroupId);
             }
           } catch (err) {

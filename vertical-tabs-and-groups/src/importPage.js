@@ -4,7 +4,7 @@
  * 拖曳多檔載入、已開啟重複偵測與休眠匯入。
  * 遵循 Mozilla AMO 安全規範，全程不使用 .innerHTML。
  */
-import { GROUP_COLORS, DEFAULT_GROUP_COLOR } from './config/constants.js';
+import { GROUP_COLORS, DEFAULT_GROUP_COLOR, getColorName } from './config/constants.js';
 import {
   EXPORT_FORMAT_VERSION,
   parseImportJson,
@@ -488,12 +488,12 @@ class ImportPageApp {
     if (!this.newGroupColorGrid) return;
     this.newGroupColorGrid.replaceChildren();
 
-    for (const [colorKey, hex] of Object.entries(GROUP_COLORS)) {
+    for (const [colorKey, colorConf] of Object.entries(GROUP_COLORS)) {
       const swatch = document.createElement('button');
       swatch.type = 'button';
       swatch.className = `dialog-color-swatch${this.newGroupColor === colorKey ? ' is-selected' : ''}`;
-      swatch.style.backgroundColor = hex;
-      swatch.title = colorKey;
+      swatch.style.backgroundColor = colorConf.main;
+      swatch.title = getColorName(colorKey);
       swatch.addEventListener('click', () => {
         this.newGroupColor = colorKey;
         this._renderNewGroupColorGrid();
@@ -896,7 +896,7 @@ class ImportPageApp {
     for (const g of this.groups) {
       const gTabs = this.tabs.filter((tab) => !tab.pinned && tab.groupId === g.id);
       const selCount = gTabs.filter((tab) => this.selectedUids.has(tab._uid)).length;
-      const colorHex = GROUP_COLORS[g.color] || GROUP_COLORS[DEFAULT_GROUP_COLOR];
+      const colorHex = (GROUP_COLORS[g.color] || GROUP_COLORS[DEFAULT_GROUP_COLOR]).main;
       this.groupNavList.appendChild(this._createNavItem({
         sectionKey: `group:${g.id}`,
         color: colorHex,
@@ -997,7 +997,7 @@ class ImportPageApp {
       this.itemsList.appendChild(this._buildSectionCard({
         sectionKey: `group:${g.id}`,
         title: g.title || t('defaultGroupTitle'),
-        colorHex: GROUP_COLORS[g.color] || GROUP_COLORS[DEFAULT_GROUP_COLOR],
+        colorHex: (GROUP_COLORS[g.color] || GROUP_COLORS[DEFAULT_GROUP_COLOR]).main,
         tabs: gTabs,
         groupObj: g
       }));
@@ -1082,7 +1082,7 @@ class ImportPageApp {
     const chevronBtn = document.createElement('button');
     chevronBtn.type = 'button';
     chevronBtn.className = `section-chevron-btn${isCollapsed ? ' is-collapsed' : ''}`;
-    chevronBtn.appendChild(createSvgIcon(CHEVRON_PATH, { width: 16, height: 16 }));
+    chevronBtn.appendChild(createSvgIcon(CHEVRON_PATH, 16, 16));
     chevronBtn.addEventListener('click', () => {
       if (this.collapsedSections.has(sectionKey)) {
         this.collapsedSections.delete(sectionKey);
@@ -1291,11 +1291,11 @@ class ImportPageApp {
       img.loading = 'lazy';
       img.draggable = false;
       img.addEventListener('error', () => {
-        favWrap.replaceChildren(createSvgIcon(GLOBE_PATH, { width: 15, height: 15 }));
+        favWrap.replaceChildren(createSvgIcon(GLOBE_PATH, 15, 15));
       });
       favWrap.appendChild(img);
     } else {
-      favWrap.appendChild(createSvgIcon(GLOBE_PATH, { width: 15, height: 15 }));
+      favWrap.appendChild(createSvgIcon(GLOBE_PATH, 15, 15));
     }
     row.appendChild(favWrap);
 
@@ -1459,11 +1459,11 @@ class ImportPageApp {
       img.loading = 'lazy';
       img.draggable = false;
       img.addEventListener('error', () => {
-        iconBox.replaceChildren(createSvgIcon(GLOBE_PATH, { width: 22, height: 22 }));
+        iconBox.replaceChildren(createSvgIcon(GLOBE_PATH, 22, 22));
       });
       iconBox.appendChild(img);
     } else {
-      iconBox.appendChild(createSvgIcon(GLOBE_PATH, { width: 22, height: 22 }));
+      iconBox.appendChild(createSvgIcon(GLOBE_PATH, 22, 22));
     }
     tile.appendChild(iconBox);
 

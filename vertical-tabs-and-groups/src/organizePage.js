@@ -958,12 +958,15 @@ class OrganizePageApp {
       img.src = tab.favIconUrl;
       img.alt = '';
       img.addEventListener('error', () => {
-        const fallback = createSvgIcon(GLOBE_PATH, 16, 16, 'tab-favicon-fallback');
+        const fallback = createSvgIcon(GLOBE_PATH, 16, 16);
+        fallback.classList.add('tab-favicon-fallback');
         img.replaceWith(fallback);
       }, { once: true });
       return img;
     }
-    return createSvgIcon(GLOBE_PATH, 16, 16, 'tab-favicon-fallback');
+    const fallback = createSvgIcon(GLOBE_PATH, 16, 16);
+    fallback.classList.add('tab-favicon-fallback');
+    return fallback;
   }
 
   buildTabBadges(tab) {
@@ -1242,7 +1245,9 @@ class OrganizePageApp {
       e.preventDefault();
       e.stopPropagation();
       const rect = el.getBoundingClientRect();
-      const isBefore = e.clientY < rect.top + rect.height / 2;
+      const isBefore = this.viewMode === 'grid'
+        ? e.clientX < rect.left + rect.width / 2
+        : e.clientY < rect.top + rect.height / 2;
       el.classList.toggle('drag-over-before', isBefore);
       el.classList.toggle('drag-over-after', !isBefore);
     });
@@ -1256,7 +1261,9 @@ class OrganizePageApp {
       e.preventDefault();
       e.stopPropagation();
       const rect = el.getBoundingClientRect();
-      const isBefore = e.clientY < rect.top + rect.height / 2;
+      const isBefore = this.viewMode === 'grid'
+        ? e.clientX < rect.left + rect.width / 2
+        : e.clientY < rect.top + rect.height / 2;
       el.classList.remove('drag-over-before', 'drag-over-after');
       await this.handleDropTabOntoTab(this.draggedTabId, tab, win, isBefore);
     });
@@ -1301,7 +1308,14 @@ class OrganizePageApp {
         await TabService.setTabPinned(draggedTab.id, Boolean(targetTab.pinned));
       }
 
-      const targetIndex = isBefore ? targetTab.index : targetTab.index + 1;
+      let targetIndex = isBefore ? targetTab.index : targetTab.index + 1;
+      if (
+        draggedTab.windowId === targetWin.id &&
+        draggedTab.pinned === targetTab.pinned &&
+        draggedTab.index < targetTab.index
+      ) {
+        targetIndex = Math.max(0, targetIndex - 1);
+      }
       await TabService.moveTab(draggedTab.id, targetIndex, targetWin.id);
 
       // 同步群組歸屬

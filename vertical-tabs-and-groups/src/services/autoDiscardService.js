@@ -55,6 +55,14 @@ export async function syncAutoDiscardAlarm(settings = null) {
   const cfg = settings ? normalizeAutoDiscardSettings(settings) : await getAutoDiscardSettings();
 
   try {
+    const existing = await extApi.alarms.get(AUTODISCARD_ALARM_NAME);
+    if (!cfg.enabled && !existing) return;
+    if (cfg.enabled && existing && existing.periodInMinutes === 5) return;
+  } catch (_) {
+    // ignore
+  }
+
+  try {
     await extApi.alarms.clear(AUTODISCARD_ALARM_NAME);
   } catch (_) {
     // ignore

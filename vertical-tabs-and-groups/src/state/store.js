@@ -18,6 +18,7 @@ export class TabStore {
     this.draggedTabId = null;
     this.isCompact = false;
     this.autoCollapseInactive = false;
+    this.lastActiveTabId = null;
     this.listeners = new Set();
   }
 
@@ -81,10 +82,19 @@ export class TabStore {
     if (TabService.hasTabGroupsSupport()) {
       const groups = await TabService.getTabGroups(this.currentWindowId);
       this.tabGroupsMap.clear();
+      const validGroupIds = new Set();
       for (const g of groups) {
         this.tabGroupsMap.set(g.id, g);
+        validGroupIds.add(g.id);
         if (g.collapsed) {
           this.collapsedGroups.add(g.id);
+        } else {
+          this.collapsedGroups.delete(g.id);
+        }
+      }
+      for (const id of Array.from(this.collapsedGroups)) {
+        if (!validGroupIds.has(id)) {
+          this.collapsedGroups.delete(id);
         }
       }
     }
@@ -97,8 +107,13 @@ export class TabStore {
       }
     }
 
-    // 自動收合非活躍群組
-    if (this.autoCollapseInactive) {
+    // 自動收合非活躍群組（僅於活躍分頁切換時觸發，避免干擾使用者手動展開其他群組）
+    const activeTab = this.allTabs.find(t => t.active);
+    const activeTabId = activeTab ? activeTab.id : null;
+    const activeChanged = activeTabId !== this.lastActiveTabId;
+    this.lastActiveTabId = activeTabId;
+
+    if (this.autoCollapseInactive && activeChanged) {
       this.handleAutoCollapse();
     }
 
@@ -322,7 +337,7 @@ export class TabStore {
       if (tabIds.length >= 2) {
         try {
           const groupId = await TabService.groupTabs(tabIds);
-          if (groupId) {
+          if (groupId !== null && groupId !== undefined) {
             await TabService.updateGroup(groupId, {
               title: domain,
               color: DEFAULT_GROUP_COLOR

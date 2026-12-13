@@ -183,9 +183,11 @@ export class TabItemComponent {
       try {
         await TabService.moveTab(draggedId, targetIndex);
 
-        // 若目標屬於某個群組，自動將拖入分頁加入該群組
-        if (tab.groupId && tab.groupId !== -1) {
+        // 同步目標分頁的群組歸屬（拖入群組則加入，拖至未分組分頁則移出群組）
+        if (tab.groupId !== undefined && tab.groupId !== null && tab.groupId !== -1) {
           await TabService.groupTabs([draggedId], tab.groupId);
+        } else {
+          await TabService.ungroupTabs([draggedId]);
         }
       } catch (err) {
         console.error('TabItemComponent drop error:', err);
