@@ -5,6 +5,8 @@ import {
   getBackupSettings,
   saveBackupSettings,
   getBackupStatus,
+  getCachedDownloadsRoot,
+  resolveFolderInput,
   runMultiWindowBackup,
   pickBackupFolder
 } from '../services/backupService.js';
@@ -52,6 +54,7 @@ export class BackupModalComponent {
 
     this.isRunningBackup = false;
     this.isPickingFolder = false;
+    this.downloadsRoot = '';
     this._bindEvents();
   }
 
@@ -62,7 +65,15 @@ export class BackupModalComponent {
     this.cancelBtn?.addEventListener('click', () => this.close());
 
     this.folderInput?.addEventListener('input', () => {
-      this._clearFolderNotice();
+      const resolved = resolveFolderInput(this.folderInput?.value || '', this.downloadsRoot);
+      if (resolved.outsideDownloads) {
+        this._showFolderNotice(
+          t('backupOutsideDownloadsWarning', { root: resolved.downloadsRoot }),
+          { warning: true }
+        );
+      } else {
+        this._clearFolderNotice();
+      }
       this._updatePathPreview();
     });
     this.pickFolderBtn?.addEventListener('click', () => this._handlePickFolder());
@@ -107,11 +118,14 @@ export class BackupModalComponent {
   async open() {
     if (!this.dialog) return;
 
-    const [settings, status, autoDiscard] = await Promise.all([
+    const [settings, status, autoDiscard, cachedRoot] = await Promise.all([
       getBackupSettings(),
       getBackupStatus(),
-      getAutoDiscardSettings()
+      getAutoDiscardSettings(),
+      getCachedDownloadsRoot()
     ]);
+
+    this.downloadsRoot = cachedRoot || '';
 
     if (this.askPathCheckbox) this.askPathCheckbox.checked = Boolean(settings.askPathOnManualExport);
     if (this.folderInput) this.folderInput.value = settings.backupFolder;
@@ -142,9 +156,10 @@ export class BackupModalComponent {
   }
 
   _collectFormValues() {
+    const resolved = resolveFolderInput(this.folderInput?.value || '', this.downloadsRoot);
     return {
       askPathOnManualExport: Boolean(this.askPathCheckbox?.checked),
-      backupFolder: sanitizeBackupFolder(this.folderInput?.value || ''),
+      backupFolder: resolved.ok ? resolved.folder : sanitizeBackupFolder(this.folderInput?.value || ''),
       enabled: Boolean(this.enabledCheckbox?.checked),
       intervalMinutes: Number(this.intervalSelect?.value || 60),
       skipIfUnchanged: Boolean(this.skipUnchangedCheckbox?.checked),
@@ -175,10 +190,12 @@ export class BackupModalComponent {
   _updatePathPreview() {
     if (!this.pathPreviewEl) return;
     const now = new Date();
-    const safeFolder = sanitizeBackupFolder(this.folderInput?.value || '');
+    const resolved = resolveFolderInput(this.folderInput?.value || '', this.downloadsRoot);
+    const rootLabel = this.downloadsRoot || 'Downloads';
+    const safeFolder = resolved.ok ? resolved.folder : sanitizeBackupFolder('');
     const dateFolder = formatDateFolder(now);
     const timeStr = formatTimeStamp(now);
-    this.pathPreviewEl.textContent = `Downloads/${safeFolder}/${dateFolder}/backup-${timeStr}-window-1.json`;
+    this.pathPreviewEl.textContent = `${rootLabel}/${safeFolder}/${dateFolder}/backup-${timeStr}-window-1.json`;
   }
 
   _renderStatus(status) {
@@ -243,6 +260,10 @@ export class BackupModalComponent {
       const result = await pickBackupFolder(this.folderInput?.value || '');
       if (result.canceled) return;
 
+      if (result.downloadsRoot) {
+        this.downloadsRoot = result.downloadsRoot;
+      }
+
       if (result.ok) {
         if (this.folderInput) {
           this.folderInput.value = result.folder;
@@ -277,6 +298,14 @@ export class BackupModalComponent {
   async _handleSave() {
     if (this.isRunningBackup || this.isPickingFolder) return;
 
+    const resolved = resolveFolderInput(this.folderInput?.value || '', this.downloadsRoot);
+    if (resolved.outsideDownloads) {
+      const msg = t('backupOutsideDownloadsWarning', { root: resolved.downloadsRoot });
+      this._showFolderNotice(msg, { warning: true });
+      if (this.onToast) this.onToast(msg);
+      return;
+    }
+
     const formValues = this._collectFormValues();
     const autoDiscardValues = this._collectAutoDiscardValues();
     try {
@@ -297,6 +326,15 @@ export class BackupModalComponent {
 
   async _handleBackupNow() {
     if (this.isRunningBackup || this.isPickingFolder) return;
+
+    const resolved = resolveFolderInput(this.folderInput?.value || '', this.downloadsRoot);
+    if (resolved.outsideDownloads) {
+      const msg = t('backupOutsideDownloadsWarning', { root: resolved.downloadsRoot });
+      this._showFolderNotice(msg, { warning: true });
+      if (this.onToast) this.onToast(msg);
+      return;
+    }
+
     this.isRunningBackup = true;
 
     if (this.backupNowBtn) {

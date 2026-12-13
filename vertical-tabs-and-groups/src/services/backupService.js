@@ -19,6 +19,7 @@ const extApi = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'un
 export const BACKUP_SETTINGS_KEY = 'vertical_tabs_backup_settings';
 export const BACKUP_STATUS_KEY = 'vertical_tabs_backup_status';
 export const BACKUP_HISTORY_KEY = 'vertical_tabs_backup_history';
+export const DOWNLOADS_ROOT_KEY = 'vertical_tabs_downloads_root';
 export const BACKUP_ALARM_NAME = 'vertical-tabs-auto-backup';
 
 export const ALLOWED_INTERVALS = [15, 30, 60, 180, 360, 720, 1440];
@@ -542,6 +543,80 @@ export async function runMultiWindowBackup({
 }
 
 /**
+ * 讀取快取的瀏覽器下載根目錄路徑
+ */
+export async function getCachedDownloadsRoot() {
+  if (!extApi?.storage?.local) return '';
+  try {
+    const res = await extApi.storage.local.get(DOWNLOADS_ROOT_KEY);
+    return typeof res?.[DOWNLOADS_ROOT_KEY] === 'string' ? res[DOWNLOADS_ROOT_KEY] : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
+ * 儲存偵測到的瀏覽器下載根目錄路徑
+ */
+export async function saveCachedDownloadsRoot(rootPath) {
+  if (!extApi?.storage?.local || !rootPath) return;
+  try {
+    await extApi.storage.local.set({ [DOWNLOADS_ROOT_KEY]: normalizeFsPath(rootPath) });
+  } catch (_) {
+    // ignore
+  }
+}
+
+/**
+ * 判斷輸入是否為作業系統絕對路徑（例如 C:\...、D:/...、\\server\... 或 /Users/...）
+ */
+export function isAbsoluteFsPath(input) {
+  if (typeof input !== 'string') return false;
+  const trimmed = input.trim();
+  return /^[a-zA-Z]:[\\/]/.test(trimmed) || /^\\\\/.test(trimmed) || trimmed.startsWith('/');
+}
+
+/**
+ * 解析使用者手動輸入的備份資料夾路徑：
+ * - 若為相對路徑：清理並回傳
+ * - 若為絕對路徑且位於已知下載目錄內：自動轉為相對子資料夾
+ * - 若為絕對路徑且不在下載目錄內：回報 outsideDownloads，避免錯誤拼接成 Downloads/D/...
+ */
+export function resolveFolderInput(rawInput, downloadsRoot = '') {
+  const trimmed = typeof rawInput === 'string' ? rawInput.trim() : '';
+  if (!trimmed) {
+    return { ok: true, isAbsolute: false, converted: false, folder: DEFAULT_BACKUP_FOLDER };
+  }
+
+  if (!isAbsoluteFsPath(trimmed)) {
+    return { ok: true, isAbsolute: false, converted: false, folder: sanitizeBackupFolder(trimmed) };
+  }
+
+  const normalizedRoot = normalizeFsPath(downloadsRoot);
+  if (normalizedRoot) {
+    const normalizedInput = normalizeFsPath(trimmed);
+    const comp = extractRelativeSubfolder(`${normalizedInput}/placeholder.txt`, normalizedRoot);
+    if (comp.insideDownloads) {
+      return {
+        ok: true,
+        isAbsolute: true,
+        converted: true,
+        isRoot: comp.isRoot,
+        folder: comp.isRoot ? DEFAULT_BACKUP_FOLDER : comp.relativeFolder,
+        downloadsRoot: normalizedRoot
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    isAbsolute: true,
+    outsideDownloads: true,
+    downloadsRoot: normalizedRoot || 'Downloads'
+  };
+}
+
+/**
  * 標準化作業系統路徑（統一轉為正斜線並去除尾端斜線）
  */
 function normalizeFsPath(fsPath) {
@@ -702,7 +777,6 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
     return { ok: false, canceled: false, error: 'NO_DOWNLOADS_API' };
   }
 
-  const safeCurrent = sanitizeBackupFolder(currentFolder || DEFAULT_BACKUP_FOLDER);
   const markerBlob = new Blob(
     ['Vertical Tabs backup folder location check (safe to delete)'],
     { type: 'text/plain;charset=utf-8' }
@@ -713,7 +787,7 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
   try {
     pickerId = await extApi.downloads.download({
       url: markerUrl,
-      filename: `${safeCurrent}/backup-folder-check.txt`,
+      filename: 'backup-folder-check.txt',
       saveAs: true,
       conflictAction: 'overwrite'
     });
@@ -727,7 +801,7 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
     return { ok: false, canceled: false, error: err?.message || 'PICKER_FAILED' };
   }
 
-  const pickedItem = await waitForDownloadCompletion(pickerId);
+  const pickedItem = await waitForDownloadCompletion(pickerId, 120000);
   await cleanupProbeDownload(pickerId, markerUrl);
 
   if (!pickedItem || pickedItem.state !== 'complete' || !pickedItem.filename) {
@@ -735,7 +809,7 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
     return { ok: false, canceled: Boolean(isCanceled), error: isCanceled ? null : 'PICKER_INCOMPLETE' };
   }
 
-  // 取得 Firefox 目前實際的預設下載根目錄路徑
+  // 取得 Firefox 目前實際的預設下載根目錄路徑（注意：Firefox 禁止檔名以 "." 開頭）
   const probeBlob = new Blob(['ok'], { type: 'text/plain;charset=utf-8' });
   const probeUrl = URL.createObjectURL(probeBlob);
   let probeId = null;
@@ -744,11 +818,11 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
   try {
     probeId = await extApi.downloads.download({
       url: probeUrl,
-      filename: `.vtab-root-probe-${Date.now()}.tmp`,
+      filename: `vtab-root-probe-${Date.now()}.txt`,
       saveAs: false,
       conflictAction: 'overwrite'
     });
-    const probeItem = await waitForDownloadCompletion(probeId);
+    const probeItem = await waitForDownloadCompletion(probeId, 15000);
     if (probeItem?.filename) {
       downloadsRoot = getParentDir(probeItem.filename);
     }
@@ -761,6 +835,8 @@ export async function pickBackupFolder(currentFolder = DEFAULT_BACKUP_FOLDER) {
   if (!downloadsRoot) {
     return { ok: false, canceled: false, error: 'ROOT_DETECT_FAILED' };
   }
+
+  await saveCachedDownloadsRoot(downloadsRoot);
 
   const comparison = extractRelativeSubfolder(pickedItem.filename, downloadsRoot);
   if (comparison.insideDownloads) {
